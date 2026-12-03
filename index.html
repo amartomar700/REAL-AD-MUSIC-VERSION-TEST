@@ -16,6 +16,33 @@
       width: 100% !important;
       box-sizing: border-box !important;
     }
+    /* <-- YAHAN NEECHE SCROLL FIX CSS PASTE KAREIN --> */
+    .app-shell {
+      display: flex !important;
+      flex-direction: column !important;
+      height: 100dvh !important;
+      max-height: 100dvh !important;
+      overflow: hidden !important;
+    }
+    #partialsMount {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      overflow: hidden !important;
+    }
+    #partialsMount .tab-view.active {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+    }
+    #partialsMount .scrollable-view.active {
+      display: block !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch !important;
+      padding-bottom: 90px !important;
+    }
+  </style>
+</head>
     .top-nav .nav-tab {
       width: 100% !important;
       min-width: 0 !important;
