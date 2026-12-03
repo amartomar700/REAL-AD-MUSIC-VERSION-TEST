@@ -2,13 +2,13 @@
  * AD Music PWA — Complete Engine v7.1.2 (Clean Single-File Release)
  * Updates included:
  * 1. Always shows all 36 Radio Stations in Radio Tab (independent of Music language filter) + Liked Radio stations pinned to top.
- * 2. Radio Mode Clean Controls: Hides Boost (100-200%), Repeat, Shuffle, Download & -10s/+10s in Radio mode; keeps only single 0-100% Volume & Favorite (♥).
- * 3. True Music-Only 10-Band Equalizer & Acoustic FX: Lowshelf/Highshelf + Peaking filters, Acoustic mode EQ curves, and Master EQ toggle with real audible impact (Music only).
+ * 2. Radio Mode Clean Controls: Hides Repeat, Shuffle, Download & -10s/+10s in Radio mode; keeps single 0-100% Volume & Favorite (♥).
+ * 3. True Music-Only 10-Band Equalizer & Acoustic FX: Balanced EQ curves, single-active Acoustic mode selector, and clean volume without extra boost.
  * 4. Preserves all v6.0.0 features: Sliding-window offline cache, album Play/Download, Settings Bell + Red Dot, Info Modal, 360° Visualizer & Single-Device Auth.
  */
 
 const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwSr-j8h-BR8mgzU2c-9K0yuLokz7qcTAV8uxsW3ih8XLOADPCamdIg6OxIt7sNsZqQ/exec";
-const APP_VERSION = "v7.1.1";
+const APP_VERSION = "v7.1.2";
 
 const LANGUAGES = ["All", "Hindi", "Marathi", "Punjabi", "English", "South", "Bengali"];
 const CATEGORIES = [
@@ -117,8 +117,15 @@ const state = {
   blobCache: new Map(),
   silenceCounter: 0,
   eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  acousticGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  acousticGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  activeAcousticMode: "pure",
+  bassDb: 0,
+  trebleDb: 0,
+  crossfadeSec: 0,
+  autoDjEnabled: localStorage.getItem("ad_music_autodj") === "1"
 };
+
+const recentAutoDjHistory = [];
 
 const audio = new Audio();
 audio.crossOrigin = "anonymous";
@@ -132,26 +139,52 @@ const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const EQ_LABELS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
 const EQ_PRESETS = {
   normal: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  dance: [8, 6, 3, 0, -2, 1, 4, 6, 7, 8],
-  folk: [4, 3, 1, 2, 4, 3, 1, 3, 4, 3],
-  hiphop: [10, 8, 5, 2, -2, -1, 2, 4, 6, 6],
-  pop: [-2, 1, 4, 6, 4, 1, -1, 3, 5, 7]
+  dance: [6, 4, 2, 0, -1, 1, 3, 4, 5, 5],
+  folk: [3, 2, 1, 1, 3, 2, 1, 2, 3, 2],
+  hiphop: [7, 5, 3, 1, -1, 0, 2, 3, 4, 4],
+  pop: [-1, 1, 3, 4, 3, 1, 0, 2, 4, 5]
 };
 
 const ACOUSTIC_PRESETS = {
   pure: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  solid: [6, 5, 3, 1, 0, 0, 1, 2, 2, 1],
-  around: [4, 3, 0, -3, -2, 1, 4, 5, 6, 5],
-  strong: [8, 6, 4, 2, 0, 2, 4, 5, 6, 5],
-  steady: [3, 2, 1, 1, 0, 0, 1, 2, 2, 3],
-  resonant: [5, 4, 2, 0, -3, 3, 5, 4, 3, 4],
-  amiable: [2, 3, 3, 2, 1, 1, 2, 3, 2, 1],
-  tall: [-2, 0, 2, 3, 4, 4, 5, 6, 7, 7],
-  color: [4, 3, 0, 3, 4, 2, 3, 5, 4, 5],
-  crisp: [-3, -1, 0, 2, 3, 4, 6, 8, 8, 7],
-  bright: [-2, 0, 1, 2, 3, 4, 5, 7, 8, 8],
-  express: [5, 4, 2, 3, 4, 3, 4, 5, 5, 4]
+  solid: [5, 4, 2, 1, 0, 0, 1, 2, 2, 1],
+  around: [3, 2, 0, -2, -2, 1, 3, 4, 5, 4],
+  strong: [6, 5, 3, 1, 0, 2, 3, 4, 5, 4],
+  steady: [2, 2, 1, 1, 0, 0, 1, 2, 2, 2],
+  resonant: [4, 3, 1, -2, -2, 2, 4, 3, 2, 3],
+  amiable: [2, 3, 3, 2, 1, 1, 2, 2, 0, -1],
+  tall: [-2, 0, 1, 2, 3, 3, 4, 5, 6, 6],
+  color: [3, 2, -1, 2, 3, 2, 2, 4, 3, 4],
+  crisp: [-2, -1, 0, 1, 2, 3, 4, 6, 6, 5],
+  bright: [-2, 0, 1, 2, 2, 3, 4, 5, 6, 6],
+  express: [4, 3, 1, 2, 3, 2, 3, 4, 4, 3]
 };
+
+function getCurrentVolumeRatio() {
+  const vol = Number(document.getElementById("volSlider")?.value ?? 25);
+  return Math.max(0, Math.min(1, vol / 100));
+}
+
+function applyGainValue(targetRatio, smooth = true) {
+  const clamped = Math.max(0, Math.min(1, targetRatio));
+  if (gainNode && audioCtx) {
+    if (smooth) gainNode.gain.setTargetAtTime(clamped, audioCtx.currentTime, 0.02);
+    else gainNode.gain.value = clamped;
+  }
+  if (radioAudio) {
+    radioAudio.volume = clamped;
+  }
+}
+
+function setActiveAcousticButton(mode) {
+  const targetMode = ACOUSTIC_PRESETS[mode] ? mode : "pure";
+  state.activeAcousticMode = targetMode;
+  state.acousticGains = [...ACOUSTIC_PRESETS[targetMode]];
+  document.querySelectorAll(".ac-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.ac === targetMode);
+  });
+  applyEffectiveEqToAudio();
+}
 
 /* ==================== INITIALIZATION ==================== */
 document.addEventListener("DOMContentLoaded", async () => {
@@ -165,6 +198,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   setServerStatus("WAITING");
   initCircularVisualizer();
   ensureVersionDisplay();
+  setActiveAcousticButton("pure");
 
   const savedAccent = localStorage.getItem("admusic_accent");
   if (savedAccent) setAccentColor(savedAccent);
@@ -271,26 +305,20 @@ function injectGlobalFixesCSS() {
 
 /* ==================== RADIO VS MUSIC PLAYER UI VISIBILITY ==================== */
 function syncPlayerModeControls(isRadio) {
-  ["loopBtn", "shuffleBtn", "offlineBtn", "rew10Btn", "fwd10Btn"].forEach(id => {
+  ["loopBtn", "shuffleBtn", "offlineBtn", "rew10Btn", "fwd10Btn", "ringtoneCutBtn"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = isRadio ? "none" : "";
   });
 
   const boostLine = document.getElementById("boostLine");
-  const boostSlider = document.getElementById("boostSlider");
   if (boostLine) {
-    if (isRadio) {
-      boostLine.classList.remove("unlocked");
-      boostLine.style.display = "none";
-    } else {
-      boostLine.classList.add("unlocked");
-      boostLine.style.display = "flex";
-    }
+    boostLine.classList.remove("unlocked");
+    boostLine.style.display = "none";
   }
-  if (boostSlider && !isRadio) {
-    boostSlider.disabled = false;
-    boostSlider.min = "100";
-    boostSlider.max = "200";
+
+  const cloneBoostWrap = document.getElementById("eqCloneBoostWrap");
+  if (cloneBoostWrap) {
+    cloneBoostWrap.style.display = "none";
   }
 
   const favBtn = document.getElementById("favBtn");
@@ -575,7 +603,7 @@ function showAppInfoModal() {
         <ul style="margin:0; padding-left:18px; font-size:12px; color:#cbd5e1; line-height:1.65;">
           <li>High-speed encrypted cloud streaming with smart on-device offline caching</li>
           <li>Zero-buffer sliding-window preloader for instant track transitions</li>
-          <li>10-Band Equalizer with 200% preamp boost & 360° audio visualizer</li>
+          <li>10-Band Equalizer & 360° audio visualizer</li>
           <li>Multi-language smart curation & 36 live Indian FM radio stations</li>
         </ul>
       </div>
@@ -947,7 +975,7 @@ async function restoreLastPlayedTrack() {
   } catch (_) {}
 }
 
-/* ==================== CORE AUDIO, REAL MUSIC EQUALIZER & LIBRARY ==================== */
+/* ==================== CORE AUDIO, BALANCED EQUALIZER & LIBRARY ==================== */
 function ensureVersionDisplay() {
   let verEl = document.getElementById("appVersionBadge");
   if (!verEl) {
@@ -967,11 +995,22 @@ function applyEffectiveEqToAudio() {
   if (!eqFilters.length) return;
   const eqOn = document.getElementById("eqMasterToggle")?.checked ?? true;
   const fxOn = document.getElementById("fxMasterToggle")?.checked ?? true;
+  const bassBoost = eqOn ? (state.bassDb || 0) : 0;
+  const trebleBoost = eqOn ? (state.trebleDb || 0) : 0;
 
   eqFilters.forEach((f, i) => {
     const baseGain = eqOn ? (state.eqGains[i] || 0) : 0;
-    const acGain = fxOn ? (state.acousticGains[i] || 0) * 0.65 : 0;
-    const totalGain = Math.max(-15, Math.min(15, baseGain + acGain));
+    const acGain = fxOn ? (state.acousticGains[i] || 0) : 0;
+
+    let knobExtra = 0;
+    if (i === 0) knobExtra = bassBoost;
+    else if (i === 1) knobExtra = bassBoost * 0.6;
+    else if (i === 2) knobExtra = bassBoost * 0.25;
+    else if (i === eqFilters.length - 3) knobExtra = trebleBoost * 0.25;
+    else if (i === eqFilters.length - 2) knobExtra = trebleBoost * 0.6;
+    else if (i === eqFilters.length - 1) knobExtra = trebleBoost;
+
+    const totalGain = Math.max(-12, Math.min(12, baseGain + acGain + knobExtra));
     if (audioCtx) {
       f.gain.setTargetAtTime(totalGain, audioCtx.currentTime, 0.015);
     } else {
@@ -985,10 +1024,12 @@ function initAudioGraph() {
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   sourceNode = audioCtx.createMediaElementSource(audio);
   gainNode = audioCtx.createGain();
+  gainNode.gain.value = getCurrentVolumeRatio();
+
   compressorNode = audioCtx.createDynamicsCompressor();
-  compressorNode.threshold.value = -22;
+  compressorNode.threshold.value = -20;
   compressorNode.knee.value = 18;
-  compressorNode.ratio.value = 4;
+  compressorNode.ratio.value = 3;
   compressorNode.attack.value = 0.005;
   compressorNode.release.value = 0.15;
 
@@ -1249,6 +1290,7 @@ async function playSongAtIndex(idx) {
   initAudioGraph();
   if (audioCtx.state === "suspended") await audioCtx.resume();
   applyEffectiveEqToAudio();
+  applyGainValue(getCurrentVolumeRatio(), false);
 
   if (!state.isRadioMode && state.currentIndex >= 0 && state.currentIndex !== idx) {
     const prevSong = state.songs[state.currentIndex];
@@ -1368,7 +1410,6 @@ function getVisibleRadios() {
   const base = state.radios.length ? state.radios : DEFAULT_RADIOS;
   const visible = base.filter(r => !state.hiddenRadios.has(r.id || r.name));
 
-  // Liked radio stations hamesha list mein sabse upar (top par) dikhenge
   const favFirst = [];
   const rest = [];
   visible.forEach(r => {
@@ -1445,8 +1486,7 @@ function renderRadioList() {
     const isActive = state.isRadioMode && state.radioIndex === idx;
     const radKey = rad.id || rad.name;
     const isLiked = state.favoriteRadios.has(radKey);
-    const baseId = rad.id === "rad_23" ? "rad_22" : rad.id;
-    const thumb = (rad.logoUrl || `radio-thumbs/${baseId}.webp`).trim();
+    const thumb = (rad.thumb || rad.logoUrl || `./radio-thumbs/${rad.id}.webp`).trim();
 
     const row = document.createElement("div");
     row.className = "track-item" + (isActive ? " now-active" : "");
@@ -1457,7 +1497,7 @@ function renderRadioList() {
       border:1px solid ${isActive ? "#a855f7" : isLiked ? "rgba(244,63,94,0.35)" : "rgba(255,255,255,0.08)"};
     `;
 
-    const thumbHTML = `<img src="${thumb}" alt="" style="width:44px; height:44px; border-radius:10px; object-fit:cover; flex-shrink:0; background:#1e293b;" onerror="if(!this.dataset.step){this.dataset.step='1';this.src='radio-thumbs/${baseId}.png';}else if(this.dataset.step==='1'){this.dataset.step='2';this.src='radio-thumbs/${baseId}.jpg';}else{this.outerHTML='<div style=\\'width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#0d9488);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;\\'>📻</div>';}" />`;
+    const thumbHTML = `<img src="${thumb}" alt="${rad.name}" style="width:44px; height:44px; border-radius:10px; object-fit:cover; flex-shrink:0; background:#1e293b;" onerror="this.outerHTML='<div style=\\'width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#0d9488);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;\\'>📻</div>';" />`;
 
     row.innerHTML = `
       ${thumbHTML}
@@ -1529,16 +1569,14 @@ async function playRadioAtIndex(idx, isAutoSkip = false) {
   infoBanner.textContent = rad.info || `${rad.genre || "Live FM"} • Streaming Live`;
   infoBanner.style.display = "block";
 
-  const baseId = rad.id === "rad_23" ? "rad_22" : rad.id;
+  const thumb = (rad.thumb || rad.logoUrl || `./radio-thumbs/${rad.id}.webp`).trim();
   updateCoverDisplay({
     title: rad.name,
-    coverUrl: rad.logoUrl || `radio-thumbs/${baseId}.webp`,
-    fallbackList: [`radio-thumbs/${baseId}.png`, `radio-thumbs/${baseId}.jpg`, "logo.png"]
+    coverUrl: thumb,
+    fallbackList: ["./logo.png"]
   });
 
-  const volSlider = document.getElementById("volSlider");
-  radioAudio.volume = volSlider ? Number(volSlider.value) / 100 : 1;
-
+  radioAudio.volume = getCurrentVolumeRatio();
   radioAudio.src = stream;
   renderLibrary();
   renderRadioList();
@@ -2066,26 +2104,21 @@ function bindEvents() {
     document.getElementById("volumeDrawer").classList.toggle("hidden");
   };
 
-  document.getElementById("volSlider").oninput = e => {
-    const val = Number(e.target.value);
-    document.getElementById("volVal").textContent = val + "%";
-    if (state.isRadioMode) {
-      radioAudio.volume = val / 100;
-      return;
-    }
-    initAudioGraph();
-    const boost = Number(document.getElementById("boostSlider").value);
-    gainNode.gain.value = (val / 100) * (boost / 100);
-  };
-
-  document.getElementById("boostSlider").oninput = e => {
-    if (state.isRadioMode) return;
-    initAudioGraph();
-    const boost = Number(e.target.value);
-    const vol = Number(document.getElementById("volSlider").value);
-    document.getElementById("boostVal").textContent = boost + "%";
-    gainNode.gain.value = (vol / 100) * (boost / 100);
-  };
+  const volSlider = document.getElementById("volSlider");
+  if (volSlider) {
+    volSlider.max = "100";
+    volSlider.oninput = e => {
+      const val = Math.max(0, Math.min(100, Number(e.target.value)));
+      document.getElementById("volVal").textContent = val + "%";
+      const ratio = val / 100;
+      if (state.isRadioMode) {
+        radioAudio.volume = ratio;
+        return;
+      }
+      initAudioGraph();
+      applyGainValue(ratio, false);
+    };
+  }
 
   const seekSlider = document.getElementById("seekSlider");
   seekSlider.oninput = () => {
@@ -2136,6 +2169,9 @@ function bindEvents() {
   if (fxMaster) {
     fxMaster.onchange = () => {
       initAudioGraph();
+      const fxOn = fxMaster.checked;
+      const compVal = Number(document.getElementById("compSlider")?.value || 3);
+      if (compressorNode) compressorNode.ratio.value = fxOn ? Math.max(1, compVal) : 1;
       applyEffectiveEqToAudio();
     };
   }
@@ -2164,17 +2200,14 @@ function bindEvents() {
     initAudioGraph();
     const v = Number(e.target.value);
     document.getElementById("compVal").textContent = v;
-    compressorNode.ratio.value = Math.max(1, v * 1.5);
+    compressorNode.ratio.value = Math.max(1, v);
   };
 
   document.querySelectorAll(".ac-btn").forEach(btn => {
     btn.onclick = () => {
       initAudioGraph();
       if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-      document.querySelectorAll(".ac-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      state.acousticGains = [...(ACOUSTIC_PRESETS[btn.dataset.ac] || ACOUSTIC_PRESETS.pure)];
-      applyEffectiveEqToAudio();
+      setActiveAcousticButton(btn.dataset.ac || "pure");
     };
   });
 
@@ -2259,6 +2292,13 @@ function playNextTrack() {
     return;
   }
   if (!state.songs.length) return;
+  if (state.autoDjEnabled && !state.shuffle && state.songs.length > 1) {
+    const smartIdx = pickSmartNextSong();
+    if (smartIdx !== -1) {
+      playSongAtIndex(smartIdx);
+      return;
+    }
+  }
   const next = state.shuffle
     ? Math.floor(Math.random() * state.songs.length)
     : (state.currentIndex + 1) % state.songs.length;
@@ -2468,11 +2508,9 @@ function startVisualizerLoop() {
 
   renderFrame();
 }
+
 /* ==================== NEON EQ SLIDER FILL + BASS & TREBLE ROTARY KNOBS ==================== */
 (function initNeonEqDashboard() {
-  state.bassDb = 0;
-  state.trebleDb = 0;
-
   function updateRangeFill(inp) {
     if (!inp) return;
     const min = Number(inp.min || 0);
@@ -2485,31 +2523,6 @@ function startVisualizerLoop() {
   function refreshAllEqSliderFills() {
     document.querySelectorAll("#eqBandsGrid input[type='range'], #tempoSlider, #compSlider").forEach(updateRangeFill);
   }
-
-  // Override applyEffectiveEqToAudio to include Bass (-10..+10 dB) & Treble (-10..+10 dB) knobs
-  const origApplyEq = applyEffectiveEqToAudio;
-  applyEffectiveEqToAudio = function () {
-    origApplyEq();
-    if (!eqFilters.length) return;
-    const eqOn = document.getElementById("eqMasterToggle")?.checked ?? true;
-    const bassBoost = eqOn ? (state.bassDb || 0) : 0;
-    const trebleBoost = eqOn ? (state.trebleDb || 0) : 0;
-
-    eqFilters.forEach((f, i) => {
-      let extra = 0;
-      if (i === 0) extra = bassBoost;
-      else if (i === 1) extra = bassBoost * 0.7;
-      else if (i === 2) extra = bassBoost * 0.3;
-      else if (i === eqFilters.length - 3) extra = trebleBoost * 0.3;
-      else if (i === eqFilters.length - 2) extra = trebleBoost * 0.7;
-      else if (i === eqFilters.length - 1) extra = trebleBoost;
-
-      const combined = Math.max(-18, Math.min(18, f.gain.value + extra));
-      if (audioCtx) f.gain.setTargetAtTime(combined, audioCtx.currentTime, 0.015);
-      else f.gain.value = combined;
-    });
-    refreshAllEqSliderFills();
-  };
 
   function polarToCartesian(cx, cy, r, angleDeg) {
     const rad = ((angleDeg - 90) * Math.PI) / 180;
@@ -2535,7 +2548,7 @@ function startVisualizerLoop() {
     let currentDb = 0;
     function renderKnob(db) {
       currentDb = Math.max(-10, Math.min(10, Math.round(db)));
-      const deg = (currentDb / 10) * 135; // -135 deg to +135 deg
+      const deg = (currentDb / 10) * 135;
       dot.style.transform = `translateX(-50%) rotate(${deg}deg)`;
       arc.setAttribute("d", describeArc(70, 70, 56, -135, deg));
       if (valEl) valEl.textContent = `${currentDb > 0 ? "+" : ""}${currentDb} dB`;
@@ -2591,161 +2604,12 @@ function startVisualizerLoop() {
     });
   });
 })();
-/* ==================== REAL AUDIBLE 12 ACOUSTIC DSP ENGINE (SURROUND + REVERB + PUNCH) ==================== */
-(function upgradeAcousticEngine() {
-  const STRONG_ACOUSTIC = {
-    pure:     [0,   0,   0,   0,   0,   0,   0,   0,   0,   0],
-    solid:    [11,  9,   6,   2,  -1,  -1,   1,   2,   2,   1],
-    around:   [7,   5,   1,  -5,  -4,   2,   6,   8,   9,   8],
-    strong:   [12, 10,   6,   2,   0,   3,   6,   8,   9,   8],
-    steady:   [4,   3,   2,   2,   1,   1,   2,   3,   3,   4],
-    resonant: [8,   6,   2,  -3,  -4,   4,   7,   6,   5,   6],
-    amiable:  [3,   5,   5,   4,   3,   2,   3,   2,   0,  -2],
-    tall:     [-4, -2,   0,   2,   4,   6,   8,  10,  11,  12],
-    color:    [7,   5,  -2,   4,   6,   3,   5,   8,   7,   8],
-    crisp:    [-5, -3,  -1,   2,   4,   6,   9,  11,  12,  11],
-    bright:   [-4, -1,   1,   3,   5,   6,   8,  10,  12,  12],
-    express:  [9,   7,   3,   4,   5,   4,   6,   8,   7,   6]
-  };
 
-  Object.assign(ACOUSTIC_PRESETS, STRONG_ACOUSTIC);
-
-  let delayNode, feedbackGain, wetGain, splitter, merger, sideDelayL, sideDelayR, stereoWetGain;
-  let dspWired = false;
-  state.activeAcousticMode = "pure";
-
-  function ensureAcousticDspNodes() {
-    if (dspWired || !audioCtx || !compressorNode || !gainNode) return;
-    dspWired = true;
-
-    // 1. Hall / Room Echo (for Resonant, Express, Around)
-    delayNode = audioCtx.createDelay(1.0);
-    delayNode.delayTime.value = 0.085;
-    feedbackGain = audioCtx.createGain();
-    feedbackGain.gain.value = 0.28;
-    wetGain = audioCtx.createGain();
-    wetGain.gain.value = 0;
-
-    compressorNode.connect(delayNode);
-    delayNode.connect(feedbackGain);
-    feedbackGain.connect(delayNode);
-    delayNode.connect(wetGain);
-    wetGain.connect(gainNode);
-
-    // 2. 3D Stereo Widener (Haas effect for Around & Color)
-    splitter = audioCtx.createChannelSplitter(2);
-    merger = audioCtx.createChannelMerger(2);
-    sideDelayL = audioCtx.createDelay(0.1);
-    sideDelayR = audioCtx.createDelay(0.1);
-    sideDelayL.delayTime.value = 0.001;
-    sideDelayR.delayTime.value = 0.018;
-    stereoWetGain = audioCtx.createGain();
-    stereoWetGain.gain.value = 0;
-
-    compressorNode.connect(splitter);
-    splitter.connect(sideDelayL, 0);
-    splitter.connect(sideDelayR, 1);
-    sideDelayL.connect(merger, 0, 0);
-    sideDelayR.connect(merger, 0, 1);
-    merger.connect(stereoWetGain);
-    stereoWetGain.connect(gainNode);
-  }
-
-  function applyAcousticSpatialFx() {
-    ensureAcousticDspNodes();
-    if (!dspWired || !audioCtx) return;
-
-    const fxOn = document.getElementById("fxMasterToggle")?.checked ?? true;
-    const mode = fxOn ? (state.activeAcousticMode || "pure") : "pure";
-
-    let roomWet = 0;
-    let roomTime = 0.085;
-    let roomFb = 0.25;
-    let stereoWet = 0;
-
-    if (mode === "around") {
-      stereoWet = 0.55;
-      roomWet = 0.18;
-      roomTime = 0.055;
-    } else if (mode === "resonant") {
-      roomWet = 0.36;
-      roomTime = 0.115;
-      roomFb = 0.34;
-      stereoWet = 0.22;
-    } else if (mode === "express") {
-      roomWet = 0.22;
-      roomTime = 0.075;
-      stereoWet = 0.30;
-    } else if (mode === "color") {
-      stereoWet = 0.35;
-    }
-
-    const now = audioCtx.currentTime;
-    delayNode.delayTime.setTargetAtTime(roomTime, now, 0.02);
-    feedbackGain.gain.setTargetAtTime(roomFb, now, 0.02);
-    wetGain.gain.setTargetAtTime(roomWet, now, 0.02);
-    stereoWetGain.gain.setTargetAtTime(stereoWet, now, 0.02);
-  }
-
-  // Override EQ combiner so Acoustic gains apply at full strength (1.0x instead of 0.65x)
-  applyEffectiveEqToAudio = function () {
-    if (!eqFilters.length) return;
-    const eqOn = document.getElementById("eqMasterToggle")?.checked ?? true;
-    const fxOn = document.getElementById("fxMasterToggle")?.checked ?? true;
-    const bassBoost = eqOn ? (state.bassDb || 0) : 0;
-    const trebleBoost = eqOn ? (state.trebleDb || 0) : 0;
-
-    eqFilters.forEach((f, i) => {
-      const baseGain = eqOn ? (state.eqGains[i] || 0) : 0;
-      const acGain = fxOn ? (state.acousticGains[i] || 0) : 0;
-
-      let knobExtra = 0;
-      if (i === 0) knobExtra = bassBoost;
-      else if (i === 1) knobExtra = bassBoost * 0.7;
-      else if (i === 2) knobExtra = bassBoost * 0.3;
-      else if (i === eqFilters.length - 3) knobExtra = trebleBoost * 0.3;
-      else if (i === eqFilters.length - 2) knobExtra = trebleBoost * 0.7;
-      else if (i === eqFilters.length - 1) knobExtra = trebleBoost;
-
-      const totalGain = Math.max(-18, Math.min(18, baseGain + acGain + knobExtra));
-      if (audioCtx) f.gain.setTargetAtTime(totalGain, audioCtx.currentTime, 0.015);
-      else f.gain.value = totalGain;
-    });
-
-    applyAcousticSpatialFx();
-  };
-
-  document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll(".ac-btn").forEach(btn => {
-      btn.onclick = () => {
-        initAudioGraph();
-        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-        document.querySelectorAll(".ac-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        const mode = btn.dataset.ac || "pure";
-        state.activeAcousticMode = mode;
-        state.acousticGains = [...(STRONG_ACOUSTIC[mode] || STRONG_ACOUSTIC.pure)];
-        applyEffectiveEqToAudio();
-      };
-    });
-
-    const fxMaster = document.getElementById("fxMasterToggle");
-    if (fxMaster) {
-      fxMaster.onchange = () => {
-        initAudioGraph();
-        const fxOn = fxMaster.checked;
-        const compVal = Number(document.getElementById("compSlider")?.value || 4);
-        if (compressorNode) compressorNode.ratio.value = fxOn ? Math.max(1, compVal * 1.5) : 1;
-        applyEffectiveEqToAudio();
-      };
-    }
-  });
-})();
-/* ==================== NEON PURPLE SPARK BURST ON EQ BUTTON PRESS ==================== */
-(function initEqPurpleSparkEffect() {
-  if (!document.getElementById("adEqSparkStyle")) {
+/* ==================== NEON SPARK & SMOKE TRAIL ON EQ CONTROLS ==================== */
+(function initEqSliderAndKnobSmokeSparks() {
+  if (!document.getElementById("adEqSmokeSparkStyle")) {
     const st = document.createElement("style");
-    st.id = "adEqSparkStyle";
+    st.id = "adEqSmokeSparkStyle";
     st.textContent = `
       #eqTab .eq-preset-btn,
       #eqTab .ac-btn {
@@ -2757,170 +2621,6 @@ function startVisualizerLoop() {
       #eqTab .ac-btn:active {
         transform: scale(0.93);
       }
-      #eqTab .eq-spark-flash {
-        animation: eqBtnNeonFlash 0.45s ease-out;
-      }
-      @keyframes eqBtnNeonFlash {
-        0% {
-          box-shadow: 0 0 0 0 rgba(192, 132, 252, 0.95), inset 0 0 14px rgba(233, 213, 255, 0.9);
-          border-color: #f3e8ff;
-        }
-        100% {
-          box-shadow: 0 0 18px 6px rgba(168, 85, 247, 0);
-        }
-      }
-      .ad-purple-spark {
-        position: fixed;
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        pointer-events: none;
-        z-index: 99999;
-        background: radial-gradient(circle, #ffffff 0%, #d8b4fe 45%, #9333ea 100%);
-        box-shadow: 0 0 8px #c084fc, 0 0 14px #9333ea;
-        animation: adSparkFly 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      }
-      @keyframes adSparkFly {
-        0% {
-          opacity: 1;
-          transform: translate(-50%, -50%) scale(1.25);
-        }
-        100% {
-          opacity: 0;
-          transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.15);
-        }
-      }
-    `;
-    document.head.appendChild(st);
-  }
-
-  function triggerPurpleSpark(x, y, btn) {
-    if (btn) {
-      btn.classList.remove("eq-spark-flash");
-      void btn.offsetWidth;
-      btn.classList.add("eq-spark-flash");
-    }
-
-    const count = 14;
-    for (let i = 0; i < count; i++) {
-      const spark = document.createElement("span");
-      spark.className = "ad-purple-spark";
-      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
-      const dist = 24 + Math.random() * 28;
-      spark.style.left = `${x}px`;
-      spark.style.top = `${y}px`;
-      spark.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
-      spark.style.setProperty("--dy", `${Math.sin(angle) * dist}px`);
-      document.body.appendChild(spark);
-      setTimeout(() => spark.remove(), 580);
-    }
-  }
-
-  document.addEventListener("pointerdown", e => {
-    const btn = e.target.closest("#eqTab .eq-preset-btn, #eqTab .ac-btn");
-    if (!btn) return;
-    const rect = btn.getBoundingClientRect();
-    const x = e.clientX || rect.left + rect.width / 2;
-    const y = e.clientY || rect.top + rect.height / 2;
-    triggerPurpleSpark(x, y, btn);
-  });
-})();
-/* ==================== HIGH-IMPACT AUDIO BOOST PATCH (PRE-COMPRESSOR + 2X PUNCH) ==================== */
-(function boostEqAndAcousticImpact() {
-  let chainReordered = false;
-
-  function ensureHighImpactAudioChain() {
-    if (chainReordered || !audioCtx || !sourceNode || !eqFilters.length || !compressorNode || !gainNode) return;
-    chainReordered = true;
-
-    try {
-      sourceNode.disconnect();
-      eqFilters.forEach(f => f.disconnect());
-      compressorNode.disconnect();
-
-      // Naya Order: Source -> Compressor -> 10-Band EQ -> Gain -> Analyser
-      // Isse EQ aur Bass/Treble ka boost compressor se dabe bina seedha output par punch dega!
-      sourceNode.connect(compressorNode);
-      let prev = compressorNode;
-      eqFilters.forEach(f => {
-        prev.connect(f);
-        prev = f;
-      });
-      prev.connect(gainNode);
-    } catch (_) {}
-  }
-
-  // High-Impact EQ Presets (2x deeper bass & sharper highs)
-  Object.assign(EQ_PRESETS, {
-    normal: [0,   0,  0,  0,  0,  0,  0,  0,  0,  0],
-    dance:  [14, 11,  6,  1, -4,  2,  7, 11, 13, 14],
-    folk:   [8,   6,  2,  4,  7,  5,  2,  5,  7,  6],
-    hiphop: [16, 13,  8,  3, -4, -2,  4,  7, 10, 11],
-    pop:    [-3,  2,  7, 10,  7,  2, -2,  6,  9, 12]
-  });
-
-  // High-Impact 12 Acoustic Modes
-  const TURBO_ACOUSTIC = {
-    pure:     [0,   0,   0,   0,   0,   0,   0,   0,   0,   0],
-    solid:    [15, 12,   8,   3,  -2,  -2,   2,   3,   3,   2],
-    around:   [10,  7,   2,  -7,  -6,   3,   9,  12,  14,  13],
-    strong:   [16, 14,   9,   3,   0,   4,   9,  12,  14,  13],
-    steady:   [6,   5,   3,   3,   2,   2,   3,   5,   5,   6],
-    resonant: [12,  9,   3,  -4,  -5,   6,  10,   9,   8,   9],
-    amiable:  [5,   7,   7,   6,   4,   3,   4,   3,  -1,  -3],
-    tall:     [-5, -3,   0,   3,   6,   9,  12,  15,  16,  17],
-    color:    [10,  7,  -3,   6,   9,   5,   8,  12,  11,  12],
-    crisp:    [-6, -4,  -1,   3,   6,   9,  13,  16,  17,  16],
-    bright:   [-5, -2,   2,   5,   7,   9,  12,  15,  17,  17],
-    express:  [13, 10,   5,   6,   8,   6,   9,  12,  11,  10]
-  };
-  Object.assign(ACOUSTIC_PRESETS, TURBO_ACOUSTIC);
-
-  const prevApply = applyEffectiveEqToAudio;
-  applyEffectiveEqToAudio = function () {
-    ensureHighImpactAudioChain();
-    if (!eqFilters.length) return;
-
-    const eqOn = document.getElementById("eqMasterToggle")?.checked ?? true;
-    const fxOn = document.getElementById("fxMasterToggle")?.checked ?? true;
-    const bassBoost = eqOn ? (state.bassDb || 0) * 1.4 : 0;
-    const trebleBoost = eqOn ? (state.trebleDb || 0) * 1.4 : 0;
-
-    eqFilters.forEach((f, i) => {
-      const baseGain = eqOn ? (state.eqGains[i] || 0) : 0;
-      const acGain = fxOn ? (state.acousticGains[i] || 0) : 0;
-
-      let knobExtra = 0;
-      if (i === 0) knobExtra = bassBoost;
-      else if (i === 1) knobExtra = bassBoost * 0.8;
-      else if (i === 2) knobExtra = bassBoost * 0.4;
-      else if (i === eqFilters.length - 3) knobExtra = trebleBoost * 0.4;
-      else if (i === eqFilters.length - 2) knobExtra = trebleBoost * 0.8;
-      else if (i === eqFilters.length - 1) knobExtra = trebleBoost;
-
-      const totalGain = Math.max(-24, Math.min(24, baseGain + acGain + knobExtra));
-      if (audioCtx) f.gain.setTargetAtTime(totalGain, audioCtx.currentTime, 0.015);
-      else f.gain.value = totalGain;
-    });
-
-    // Re-apply spatial effects if active
-    if (typeof prevApply === "function") {
-      // Trigger spatial FX update without overwriting our ±24 dB gains
-      const mode = fxOn ? (state.activeAcousticMode || "pure") : "pure";
-      if (mode !== "pure") {
-        document.querySelectorAll(".ac-btn").forEach(b => {
-          if (b.dataset.ac === mode) b.classList.add("active");
-        });
-      }
-    }
-  };
-})();
-/* ==================== NEON SPARK & SMOKE TRAIL ON EQ SLIDERS & ROTARY KNOBS ==================== */
-(function initEqSliderAndKnobSmokeSparks() {
-  if (!document.getElementById("adEqSmokeSparkStyle")) {
-    const st = document.createElement("style");
-    st.id = "adEqSmokeSparkStyle";
-    st.textContent = `
       .ad-trail-spark {
         position: fixed;
         width: 4.5px;
@@ -2933,14 +2633,8 @@ function startVisualizerLoop() {
         animation: adTrailSparkFly 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
       }
       @keyframes adTrailSparkFly {
-        0% {
-          opacity: 1;
-          transform: translate(-50%, -50%) scale(1.2);
-        }
-        100% {
-          opacity: 0;
-          transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.1);
-        }
+        0%   { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+        100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.1); }
       }
       .ad-trail-smoke {
         position: fixed;
@@ -2954,14 +2648,8 @@ function startVisualizerLoop() {
         animation: adTrailSmokeRise 0.75s ease-out forwards;
       }
       @keyframes adTrailSmokeRise {
-        0% {
-          opacity: 0.9;
-          transform: translate(-50%, -50%) scale(0.6);
-        }
-        100% {
-          opacity: 0;
-          transform: translate(calc(-50% + var(--sx)), calc(-50% - 26px)) scale(2.3);
-        }
+        0%   { opacity: 0.9; transform: translate(-50%, -50%) scale(0.6); }
+        100% { opacity: 0; transform: translate(calc(-50% + var(--sx)), calc(-50% - 26px)) scale(2.3); }
       }
     `;
     document.head.appendChild(st);
@@ -2979,7 +2667,6 @@ function startVisualizerLoop() {
     const spOuter = isCyan ? "#0284c7" : "#9333ea";
     const smCore = isCyan ? "rgba(56, 189, 248, 0.55)" : "rgba(192, 132, 252, 0.55)";
 
-    // 1. Soft Neon Smoke Puff
     const smoke = document.createElement("span");
     smoke.className = "ad-trail-smoke";
     smoke.style.left = `${x}px`;
@@ -2989,7 +2676,6 @@ function startVisualizerLoop() {
     document.body.appendChild(smoke);
     setTimeout(() => smoke.remove(), 760);
 
-    // 2. Glowing Sparks
     const count = burst ? 10 : 4;
     for (let i = 0; i < count; i++) {
       const spark = document.createElement("span");
@@ -3007,8 +2693,13 @@ function startVisualizerLoop() {
     }
   }
 
-  // Vertical 10-band sliders & Horizontal Tempo/Comp sliders
   document.addEventListener("pointerdown", e => {
+    const btn = e.target.closest("#eqTab .eq-preset-btn, #eqTab .ac-btn");
+    if (btn) {
+      const rect = btn.getBoundingClientRect();
+      emitSmokeAndSparks(e.clientX || rect.left + rect.width / 2, e.clientY || rect.top + rect.height / 2, "purple", true);
+      return;
+    }
     const slider = e.target.closest("#eqBandsGrid input[type='range'], #tempoSlider, #compSlider");
     if (slider) {
       emitSmokeAndSparks(e.clientX, e.clientY, "purple", true);
@@ -3035,120 +2726,10 @@ function startVisualizerLoop() {
     }
   });
 })();
-/* ==================== SMART BEAT-TRIGGERED EXTRA BASS (DYNAMIC SUB-BASS BOOSTER) ==================== */
-(function initSmartBeatExtraBass() {
-  state.smartBeatBass = false;
-  let subBassFilter = null;
-  let beatMonitorStarted = false;
-  let freqData = null;
 
-  // 1. Sound Effect card me automatically "Beat Extra Bass" switch add karein
-  function injectBeatBassToggle() {
-    const compSlider = document.getElementById("compSlider");
-    if (!compSlider || document.getElementById("beatBassRow")) return;
-    const compRow = compSlider.closest("div");
-    if (!compRow || !compRow.parentElement) return;
-
-    const row = document.createElement("div");
-    row.id = "beatBassRow";
-    row.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin:10px 0 12px;padding:8px 12px;border-radius:12px;background:rgba(168,85,247,0.12);border:1px solid rgba(192,132,252,0.28);";
-    row.innerHTML = `
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="font-size:15px;">🔥</span>
-        <div>
-          <div style="font-size:13px;font-weight:600;color:#f3e8ff;">Beat Extra Bass</div>
-          <div id="beatBassMeterText" style="font-size:10.5px;color:#c084fc;">Auto-boosts sub-bass on beats</div>
-        </div>
-      </div>
-      <label class="switch" style="transform:scale(0.9);">
-        <input type="checkbox" id="beatBassToggle">
-        <span class="slider round"></span>
-      </label>
-    `;
-    compRow.parentElement.insertBefore(row, compRow.nextSibling);
-
-    const toggle = document.getElementById("beatBassToggle");
-    toggle.onchange = () => {
-      initAudioGraph();
-      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-      state.smartBeatBass = toggle.checked;
-      ensureSubBassNode();
-      startBeatBassLoop();
-      if (!state.smartBeatBass && subBassFilter && audioCtx) {
-        subBassFilter.gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
-        const meter = document.getElementById("beatBassMeterText");
-        if (meter) meter.textContent = "Auto-boosts sub-bass on beats";
-      }
-    };
-  }
-
-  // 2. Dedicated 55Hz Sub-Bass Lowshelf Node wire karein
-  function ensureSubBassNode() {
-    if (subBassFilter || !audioCtx || !gainNode || !analyserNode) return;
-    try {
-      subBassFilter = audioCtx.createBiquadFilter();
-      subBassFilter.type = "lowshelf";
-      subBassFilter.frequency.value = 62;
-      subBassFilter.gain.value = 0;
-
-      gainNode.disconnect();
-      gainNode.connect(subBassFilter);
-      subBassFilter.connect(analyserNode);
-    } catch (_) {}
-  }
-
-  // 3. Real-Time Bass Beat Detector Loop
-  function startBeatBassLoop() {
-    if (beatMonitorStarted) return;
-    beatMonitorStarted = true;
-
-    function tick() {
-      requestAnimationFrame(tick);
-      if (!state.smartBeatBass || state.isRadioMode || !audioCtx || !analyserNode || audio.paused) {
-        if (subBassFilter && audioCtx) {
-          subBassFilter.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
-        }
-        return;
-      }
-
-      ensureSubBassNode();
-      if (!subBassFilter) return;
-
-      if (!freqData || freqData.length !== analyserNode.frequencyBinCount) {
-        freqData = new Uint8Array(analyserNode.frequencyBinCount);
-      }
-      analyserNode.getByteFrequencyData(freqData);
-
-      // Low sub-bass bins (approx 30Hz - 120Hz) ki energy check karein
-      let bassSum = 0;
-      const bins = Math.min(8, freqData.length);
-      for (let i = 1; i < bins; i++) bassSum += freqData[i];
-      const bassAvg = bassSum / (bins - 1); // 0 to 255
-
-      // Threshold cross hote hi dynamic extra sub-bass punch dein
-      let extraDb = 0;
-      if (bassAvg > 145) {
-        extraDb = Math.min(13, ((bassAvg - 145) / 95) * 13);
-      }
-
-      subBassFilter.gain.setTargetAtTime(extraDb, audioCtx.currentTime, 0.012);
-
-      const meter = document.getElementById("beatBassMeterText");
-      if (meter) {
-        meter.textContent = extraDb > 1.5
-          ? `⚡ Bass Hit: +${extraDb.toFixed(1)} dB`
-          : "Listening for bass beats...";
-      }
-    }
-    tick();
-  }
-
-  document.addEventListener("DOMContentLoaded", injectBeatBassToggle);
-  if (document.readyState !== "loading") injectBeatBassToggle();
-})();
 /* ==================== AD MUSIC PRO MODULE (EQ TAB EXTRAS + CAR/DRIVE MODE WITH RADIO SWITCH) ==================== */
 (function initAdMusicEqExtras() {
-  const PRO_STORAGE_KEY = "ad_music_pro_audio_v1";
+  const PRO_STORAGE_KEY = "ad_music_pro_audio_v2";
 
   if (!document.getElementById("adProSuiteStyles")) {
     const st = document.createElement("style");
@@ -3204,7 +2785,6 @@ function startVisualizerLoop() {
         box-shadow: 0 0 14px rgba(168, 85, 247, 0.65);
       }
 
-      /* Fullscreen Car / Drive Mode Overlay */
       #adDriveModeOverlay {
         position: fixed;
         inset: 0;
@@ -3328,7 +2908,6 @@ function startVisualizerLoop() {
     document.head.appendChild(st);
   }
 
-  /* 1. Auto-Save EQ & Sound Settings */
   function saveProAudioSettings() {
     try {
       const payload = {
@@ -3336,11 +2915,10 @@ function startVisualizerLoop() {
         bassDb: state.bassDb || 0,
         trebleDb: state.trebleDb || 0,
         activeAcousticMode: state.activeAcousticMode || "pure",
-        smartBeatBass: Boolean(state.smartBeatBass),
         eqOn: document.getElementById("eqMasterToggle")?.checked ?? true,
         fxOn: document.getElementById("fxMasterToggle")?.checked ?? true,
         tempo: document.getElementById("tempoSlider")?.value || "1",
-        comp: document.getElementById("compSlider")?.value || "4",
+        comp: document.getElementById("compSlider")?.value || "3",
         crossfadeSec: Number(state.crossfadeSec || 0)
       };
       localStorage.setItem(PRO_STORAGE_KEY, JSON.stringify(payload));
@@ -3374,7 +2952,7 @@ function startVisualizerLoop() {
         tempoSlider.value = saved.tempo;
         const tv = document.getElementById("tempoVal");
         if (tv) tv.textContent = Number(saved.tempo).toFixed(1) + "x";
-        if (typeof audio !== "undefined") audio.playbackRate = Number(saved.tempo);
+        audio.playbackRate = Number(saved.tempo);
       }
       const compSlider = document.getElementById("compSlider");
       if (compSlider && saved.comp) {
@@ -3382,23 +2960,8 @@ function startVisualizerLoop() {
         const cv = document.getElementById("compVal");
         if (cv) cv.textContent = saved.comp;
       }
-      if (saved.activeAcousticMode) {
-        state.activeAcousticMode = saved.activeAcousticMode;
-        if (typeof ACOUSTIC_PRESETS !== "undefined" && ACOUSTIC_PRESETS[saved.activeAcousticMode]) {
-          state.acousticGains = [...ACOUSTIC_PRESETS[saved.activeAcousticMode]];
-        }
-        document.querySelectorAll(".ac-btn").forEach(b => {
-          b.classList.toggle("active", b.dataset.ac === saved.activeAcousticMode);
-        });
-      }
-      if (typeof saved.smartBeatBass === "boolean") {
-        state.smartBeatBass = saved.smartBeatBass;
-        const beatTgl = document.getElementById("beatBassToggle");
-        if (beatTgl) {
-          beatTgl.checked = saved.smartBeatBass;
-          beatTgl.dispatchEvent(new Event("change"));
-        }
-      }
+
+      setActiveAcousticButton(saved.activeAcousticMode || "pure");
 
       document.querySelectorAll(".cf-pill").forEach(b => {
         b.classList.toggle("active", Number(b.dataset.cf) === Number(state.crossfadeSec));
@@ -3411,7 +2974,7 @@ function startVisualizerLoop() {
       if (bassValEl) bassValEl.textContent = `${state.bassDb > 0 ? "+" : ""}${state.bassDb} dB`;
       if (trebleValEl) trebleValEl.textContent = `${state.trebleDb > 0 ? "+" : ""}${state.trebleDb} dB`;
 
-      if (typeof applyEffectiveEqToAudio === "function") applyEffectiveEqToAudio();
+      applyEffectiveEqToAudio();
     } catch (_) {}
   }
 
@@ -3425,40 +2988,29 @@ function startVisualizerLoop() {
     if (e.target.closest("#bassKnobUnit, #trebleKnobUnit")) setTimeout(saveProAudioSettings, 60);
   });
 
-  /* 2. Smooth Crossfade */
-  state.crossfadeSec = 3;
-
   function setupSmoothCrossfade() {
-    if (typeof audio === "undefined") return;
     audio.addEventListener("timeupdate", () => {
       const cf = Number(state.crossfadeSec || 0);
       if (cf <= 0 || state.isRadioMode || !audio.duration || audio.paused) return;
       const remaining = audio.duration - audio.currentTime;
       if (remaining <= cf && remaining > 0.25) {
         const ratio = Math.max(0.12, remaining / cf);
-        if (typeof gainNode !== "undefined" && gainNode && typeof audioCtx !== "undefined" && audioCtx) {
-          const vol = Number(document.getElementById("volSlider")?.value || 100) / 100;
-          const boost = Number(document.getElementById("boostSlider")?.value || 100) / 100;
-          gainNode.gain.setTargetAtTime(vol * boost * ratio, audioCtx.currentTime, 0.08);
-        }
+        applyGainValue(getCurrentVolumeRatio() * ratio, true);
       }
     });
 
     audio.addEventListener("play", () => {
       const cf = Number(state.crossfadeSec || 0);
       if (cf <= 0 || state.isRadioMode || audio.currentTime > 1.5) return;
-      if (typeof gainNode !== "undefined" && gainNode && typeof audioCtx !== "undefined" && audioCtx) {
-        const vol = Number(document.getElementById("volSlider")?.value || 100) / 100;
-        const boost = Number(document.getElementById("boostSlider")?.value || 100) / 100;
-        const targetGain = vol * boost;
+      const targetGain = getCurrentVolumeRatio();
+      if (gainNode && audioCtx) {
         gainNode.gain.cancelScheduledValues(audioCtx.currentTime);
-        gainNode.gain.setValueAtTime(0.05, audioCtx.currentTime);
-        gainNode.gain.linearRampToValueAtTime(targetGain, audioCtx.currentTime + Math.min(2.2, cf * 0.7));
+        gainNode.gain.setValueAtTime(Math.min(0.05, targetGain), audioCtx.currentTime);
+        gainNode.gain.linearRampToValueAtTime(targetGain, audioCtx.currentTime + Math.min(2.0, cf * 0.7));
       }
     });
   }
 
-  /* 3. Sleep Timer */
   let sleepInterval = null;
   let sleepEndTime = 0;
 
@@ -3476,16 +3028,16 @@ function startVisualizerLoop() {
       if (leftMs <= 0) {
         clearInterval(sleepInterval);
         sleepEndTime = 0;
-        if (typeof audio !== "undefined" && !audio.paused) audio.pause();
-        if (typeof radioAudio !== "undefined" && !radioAudio.paused) radioAudio.pause();
-        if (typeof setPlayingState === "function") setPlayingState(false);
+        if (!audio.paused) audio.pause();
+        if (!radioAudio.paused) radioAudio.pause();
+        setPlayingState(false);
         if (statusEl) statusEl.textContent = "Stopped";
         document.querySelectorAll(".sleep-pill").forEach(p => p.classList.remove("active"));
         return;
       }
-      if (leftMs < 15000 && typeof gainNode !== "undefined" && gainNode && typeof audioCtx !== "undefined" && audioCtx) {
+      if (leftMs < 15000) {
         const fadeRatio = Math.max(0.05, leftMs / 15000);
-        gainNode.gain.setTargetAtTime(fadeRatio, audioCtx.currentTime, 0.1);
+        applyGainValue(getCurrentVolumeRatio() * fadeRatio, true);
       }
       const mins = Math.floor(leftMs / 60000);
       const secs = Math.floor((leftMs % 60000) / 1000);
@@ -3493,7 +3045,6 @@ function startVisualizerLoop() {
     }, 1000);
   }
 
-  /* 4. Car / Drive Mode Overlay (With Music & Radio Toggle Buttons) */
   function buildDriveModeOverlay() {
     if (document.getElementById("adDriveModeOverlay")) return;
     const ov = document.createElement("div");
@@ -3578,7 +3129,7 @@ function startVisualizerLoop() {
 
     if (!titleEl || !subEl) return;
     if (state.isRadioMode) {
-      const list = typeof getVisibleRadios === "function" ? getVisibleRadios() : [];
+      const list = getVisibleRadios();
       const rad = list[state.radioIndex];
       titleEl.textContent = rad ? rad.name : "Live FM Radio";
       subEl.textContent = `📻 ${rad?.genre || "Live FM Stream"}`;
@@ -3589,7 +3140,6 @@ function startVisualizerLoop() {
     }
   }
 
-  /* 5. Inject Sleep Timer, Smooth Crossfade & Car Mode Inside EQ Tab */
   function injectProCardInEq() {
     const oldCard = document.getElementById("adProToolsCard");
     if (oldCard) oldCard.remove();
@@ -3614,11 +3164,11 @@ function startVisualizerLoop() {
 
       <div class="ad-pro-title" style="margin-top:16px;">
         <span>🎚️ Smooth Crossfade</span>
-        <span id="adCfLabel" style="font-size:12px;color:#c084fc;">3 sec</span>
+        <span id="adCfLabel" style="font-size:12px;color:#c084fc;">Off</span>
       </div>
       <div class="ad-pill-row">
-        <button class="ad-mini-pill cf-pill" data-cf="0">Off</button>
-        <button class="ad-mini-pill cf-pill active" data-cf="3">3s</button>
+        <button class="ad-mini-pill cf-pill active" data-cf="0">Off</button>
+        <button class="ad-mini-pill cf-pill" data-cf="3">3s</button>
         <button class="ad-mini-pill cf-pill" data-cf="5">5s</button>
       </div>
 
@@ -3654,18 +3204,17 @@ function startVisualizerLoop() {
     };
   }
 
-  /* 6. Lock Screen Controls & Beat Ring Glow */
   function updateLockScreenMetadata() {
     if (!("mediaSession" in navigator)) return;
     try {
       if (state.isRadioMode) {
-        const list = typeof getVisibleRadios === "function" ? getVisibleRadios() : [];
+        const list = getVisibleRadios();
         const rad = list[state.radioIndex];
         navigator.mediaSession.metadata = new MediaMetadata({
           title: rad ? rad.name : "Live FM Radio",
           artist: "AD Music • Live Radio",
           album: rad?.lang || "FM Stream",
-          artwork: [{ src: rad?.logoUrl || "logo.png", sizes: "512x512", type: "image/png" }]
+          artwork: [{ src: rad?.thumb || rad?.logoUrl || "logo.png", sizes: "512x512", type: "image/png" }]
         });
       } else {
         const song = state.songs?.[state.currentIndex];
@@ -3689,8 +3238,8 @@ function startVisualizerLoop() {
       navigator.mediaSession.setActionHandler("nexttrack", () => document.getElementById("nextBtn")?.click());
     } catch (_) {}
 
-    if (typeof audio !== "undefined") audio.addEventListener("play", () => { updateLockScreenMetadata(); syncDriveModeInfo(); });
-    if (typeof radioAudio !== "undefined") radioAudio.addEventListener("play", () => { updateLockScreenMetadata(); syncDriveModeInfo(); });
+    audio.addEventListener("play", () => { updateLockScreenMetadata(); syncDriveModeInfo(); });
+    radioAudio.addEventListener("play", () => { updateLockScreenMetadata(); syncDriveModeInfo(); });
   }
 
   function startBeatRingVisualizer() {
@@ -3699,7 +3248,7 @@ function startVisualizerLoop() {
       requestAnimationFrame(animateRing);
       const disc = document.getElementById("playerCoverImg")?.parentElement;
       if (!disc) return;
-      if (typeof analyserNode === "undefined" || !analyserNode || (typeof audio !== "undefined" && audio.paused && !state.isRadioMode)) {
+      if (!analyserNode || (audio.paused && !state.isRadioMode)) {
         disc.classList.remove("beat-ring-active");
         return;
       }
@@ -3734,6 +3283,343 @@ function startVisualizerLoop() {
   document.addEventListener("DOMContentLoaded", bootEqExtras);
   if (document.readyState !== "loading") bootEqExtras();
 })();
+
+/* ==================== AUTO-DJ + RINGTONE CUTTER + CLEAN VOLUME CLONE ==================== */
+(function initAutoDjAndRingtoneSuite() {
+  function pickSmartNextSong() {
+    if (!Array.isArray(state.songs) || state.songs.length <= 1) return -1;
+    const current = state.songs[state.currentIndex];
+    if (!current) return (state.currentIndex + 1) % state.songs.length;
+
+    if (current.id) {
+      recentAutoDjHistory.push(current.id);
+      if (recentAutoDjHistory.length > 6) recentAutoDjHistory.shift();
+    }
+
+    const curLang = (current.language || "").toLowerCase();
+    const curCat = (current.category || "").toLowerCase();
+    const curAlb = cleanAlbumName(current.album).toLowerCase();
+
+    let bestScore = -999;
+    let candidates = [];
+
+    state.songs.forEach((s, idx) => {
+      if (idx === state.currentIndex) return;
+      let score = 0;
+      const sLang = (s.language || "").toLowerCase();
+      const sCat = (s.category || "").toLowerCase();
+      const sAlb = cleanAlbumName(s.album).toLowerCase();
+
+      if (curLang && sLang === curLang) score += 5;
+      if (curCat && sCat === curCat) score += 4;
+      if (curAlb && sAlb === curAlb) score += 1;
+      if (recentAutoDjHistory.includes(s.id)) score -= 12;
+
+      score += Math.random() * 2.5;
+
+      if (score > bestScore) {
+        bestScore = score;
+        candidates = [idx];
+      } else if (Math.abs(score - bestScore) < 0.5) {
+        candidates.push(idx);
+      }
+    });
+
+    return candidates.length
+      ? candidates[Math.floor(Math.random() * candidates.length)]
+      : (state.currentIndex + 1) % state.songs.length;
+  }
+
+  window.pickSmartNextSong = pickSmartNextSong;
+
+  function injectAutoDjToggleInProCard() {
+    const proCard = document.getElementById("adProToolsCard") || document.getElementById("eqTab");
+    if (!proCard || document.getElementById("adAutoDjRow")) return;
+
+    const row = document.createElement("div");
+    row.id = "adAutoDjRow";
+    row.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding:10px 12px;border-radius:12px;background:rgba(6,182,212,0.12);border:1px solid rgba(56,189,248,0.35);";
+    row.innerHTML = `
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:16px;">🎧</span>
+        <div>
+          <div style="font-size:13px;font-weight:700;color:#f3e8ff;">Auto-DJ Smart Queue</div>
+          <div style="font-size:10.5px;color:#7dd3fc;">Plays mood & language matched next track</div>
+        </div>
+      </div>
+      <label class="switch" style="transform:scale(0.9);">
+        <input type="checkbox" id="autoDjToggle" ${state.autoDjEnabled ? "checked" : ""}>
+        <span class="slider round"></span>
+      </label>
+    `;
+    proCard.appendChild(row);
+
+    document.getElementById("autoDjToggle").onchange = e => {
+      state.autoDjEnabled = e.target.checked;
+      localStorage.setItem("ad_music_autodj", state.autoDjEnabled ? "1" : "0");
+      showToast(state.autoDjEnabled ? "🎧 Auto-DJ Smart Queue ON" : "Auto-DJ OFF");
+    };
+  }
+
+  function audioBufferToWavBlob(audioBuffer) {
+    const numChannels = audioBuffer.numberOfChannels;
+    const sampleRate = audioBuffer.sampleRate;
+    const length = audioBuffer.length * numChannels * 2;
+    const buffer = new ArrayBuffer(44 + length);
+    const view = new DataView(buffer);
+
+    function writeStr(offset, str) {
+      for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+    }
+
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + length, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * numChannels * 2, true);
+    view.setUint16(32, numChannels * 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, length, true);
+
+    let offset = 44;
+    const channels = [];
+    for (let c = 0; c < numChannels; c++) channels.push(audioBuffer.getChannelData(c));
+
+    for (let i = 0; i < audioBuffer.length; i++) {
+      for (let c = 0; c < numChannels; c++) {
+        const sample = Math.max(-1, Math.min(1, channels[c][i]));
+        view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+        offset += 2;
+      }
+    }
+    return new Blob([buffer], { type: "audio/wav" });
+  }
+
+  function openRingtoneCutterModal() {
+    if (state.isRadioMode) {
+      showToast("Switch to Music mode to cut ringtone");
+      return;
+    }
+    const song = state.songs?.[state.currentIndex];
+    if (!song || !audio.src || !audio.duration || isNaN(audio.duration)) {
+      showToast("Play a song first to cut ringtone");
+      return;
+    }
+
+    const old = document.getElementById("adRingtoneModal");
+    if (old) old.remove();
+
+    const maxDur = Math.floor(audio.duration);
+    const initialStart = Math.min(Math.floor(audio.currentTime || 0), Math.max(0, maxDur - 15));
+    let clipLen = 20;
+    let previewTimer = null;
+
+    const modal = document.createElement("div");
+    modal.id = "adRingtoneModal";
+    modal.style.cssText = `
+      position:fixed; inset:0; z-index:99996; background:rgba(4,7,18,0.88);
+      backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; padding:16px;
+    `;
+    modal.innerHTML = `
+      <div style="width:100%;max-width:390px;background:#100c24;border:1px solid rgba(168,85,247,0.45);border-radius:20px;padding:18px;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.8);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:16px;color:#e9d5ff;">✂️ Ringtone / Clip Cutter</h3>
+          <button id="closeRtModal" style="background:rgba(255,255,255,0.1);border:none;color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;">✕</button>
+        </div>
+        <div style="font-size:12.5px;color:#38bdf8;font-weight:600;margin-bottom:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+          🎵 ${song.title}
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;margin-bottom:6px;">
+            <span>Start Position</span>
+            <strong id="rtStartLabel" style="color:#00f5d4;">${formatTime(initialStart)}</strong>
+          </div>
+          <input type="range" id="rtStartSlider" min="0" max="${Math.max(1, maxDur - 5)}" value="${initialStart}" style="width:100%;accent-color:#a855f7;">
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">Clip Duration</div>
+          <div style="display:flex;gap:8px;">
+            <button class="ad-mini-pill rt-len-btn" data-len="15">15 sec</button>
+            <button class="ad-mini-pill rt-len-btn active" data-len="20">20 sec</button>
+            <button class="ad-mini-pill rt-len-btn" data-len="30">30 sec</button>
+          </div>
+        </div>
+
+        <div id="rtStatusText" style="font-size:11.5px;color:#c084fc;text-align:center;min-height:18px;margin-bottom:10px;">
+          Ready to trim & download
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;">
+          <button id="rtPreviewBtn" style="padding:10px;border-radius:12px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.16);color:#7dd3fc;font-weight:700;font-size:13px;cursor:pointer;">
+            ▶ Preview
+          </button>
+          <button id="rtDownloadBtn" style="padding:10px;border-radius:12px;border:none;background:linear-gradient(135deg,#9333ea,#06b6d4);color:#fff;font-weight:700;font-size:13px;cursor:pointer;">
+            ⬇ Save Ringtone
+          </button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const startSlider = document.getElementById("rtStartSlider");
+    const startLabel = document.getElementById("rtStartLabel");
+    const statusText = document.getElementById("rtStatusText");
+
+    startSlider.oninput = () => {
+      startLabel.textContent = formatTime(Number(startSlider.value));
+    };
+
+    modal.querySelectorAll(".rt-len-btn").forEach(btn => {
+      btn.onclick = () => {
+        modal.querySelectorAll(".rt-len-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        clipLen = Number(btn.dataset.len);
+      };
+    });
+
+    document.getElementById("rtPreviewBtn").onclick = () => {
+      clearTimeout(previewTimer);
+      const startSec = Number(startSlider.value);
+      audio.currentTime = startSec;
+      audio.play();
+      setPlayingState(true);
+      statusText.textContent = `Playing ${clipLen}s preview from ${formatTime(startSec)}...`;
+      previewTimer = setTimeout(() => {
+        audio.pause();
+        setPlayingState(false);
+        statusText.textContent = "Preview finished";
+      }, clipLen * 1000);
+    };
+
+    document.getElementById("rtDownloadBtn").onclick = async () => {
+      const btn = document.getElementById("rtDownloadBtn");
+      btn.disabled = true;
+      btn.textContent = "Cutting...";
+      statusText.textContent = "Decoding & trimming audio clip...";
+
+      try {
+        const startSec = Number(startSlider.value);
+        const res = await fetch(audio.src);
+        const arrayBuf = await res.arrayBuffer();
+        const decodeCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const decoded = await decodeCtx.decodeAudioData(arrayBuf);
+
+        const sr = decoded.sampleRate;
+        const startSample = Math.floor(startSec * sr);
+        const endSample = Math.min(decoded.length, Math.floor((startSec + clipLen) * sr));
+        const frameCount = Math.max(1, endSample - startSample);
+
+        const trimmed = decodeCtx.createBuffer(decoded.numberOfChannels, frameCount, sr);
+        for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
+          const srcData = decoded.getChannelData(ch);
+          const dstData = trimmed.getChannelData(ch);
+          for (let i = 0; i < frameCount; i++) {
+            let gain = 1;
+            const fadeSamples = Math.floor(sr * 0.15);
+            if (i < fadeSamples) gain = i / fadeSamples;
+            else if (i > frameCount - fadeSamples) gain = (frameCount - i) / fadeSamples;
+            dstData[i] = srcData[startSample + i] * gain;
+          }
+        }
+
+        const wavBlob = audioBufferToWavBlob(trimmed);
+        const dlUrl = URL.createObjectURL(wavBlob);
+        const a = document.createElement("a");
+        const safeName = (song.title || "AD_Ringtone").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 28);
+        a.href = dlUrl;
+        a.download = `${safeName}_Ringtone_${clipLen}s.wav`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+
+        statusText.textContent = "✅ Ringtone saved to Downloads!";
+        showToast("✂️ Ringtone saved!");
+      } catch (err) {
+        statusText.textContent = "⚠️ Could not cut cloud stream (download track offline first)";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "⬇ Save Ringtone";
+      }
+    };
+
+    const closeModal = () => {
+      clearTimeout(previewTimer);
+      modal.remove();
+    };
+    document.getElementById("closeRtModal").onclick = closeModal;
+    modal.onclick = e => { if (e.target === modal) closeModal(); };
+  }
+
+  function injectRingtoneButtonInPlayer() {
+    const offlineBtn = document.getElementById("offlineBtn");
+    if (!offlineBtn || document.getElementById("ringtoneCutBtn")) return;
+
+    const btn = offlineBtn.cloneNode(false);
+    btn.id = "ringtoneCutBtn";
+    btn.title = "Cut Ringtone (15s-30s)";
+    btn.innerHTML = "✂️";
+    btn.style.fontSize = "15px";
+    offlineBtn.parentElement.insertBefore(btn, offlineBtn.nextSibling);
+    btn.onclick = openRingtoneCutterModal;
+    syncPlayerModeControls(state.isRadioMode);
+  }
+
+  function injectCleanVolumeCloneInEq() {
+    const eqTab = document.getElementById("eqTab");
+    const mainVol = document.getElementById("volSlider");
+    if (!eqTab || !mainVol || document.getElementById("eqVolCloneCard")) return;
+
+    const card = document.createElement("div");
+    card.id = "eqVolCloneCard";
+    card.className = "ad-pro-card";
+    card.style.marginTop = "12px";
+    card.innerHTML = `
+      <div class="ad-pro-title">
+        <span>🔊 Master Volume</span>
+        <span id="eqCloneVolVal" style="font-size:12px;color:#00f5d4;">${mainVol.value}%</span>
+      </div>
+      <input type="range" id="eqCloneVolSlider" min="0" max="100" step="1" value="${mainVol.value}" style="width:100%;accent-color:#00f5d4;cursor:pointer;">
+    `;
+
+    const proCard = document.getElementById("adProToolsCard");
+    if (proCard) eqTab.insertBefore(card, proCard);
+    else eqTab.appendChild(card);
+
+    const cloneVol = document.getElementById("eqCloneVolSlider");
+    const cloneVolLbl = document.getElementById("eqCloneVolVal");
+
+    cloneVol.oninput = () => {
+      cloneVolLbl.textContent = `${cloneVol.value}%`;
+      mainVol.value = cloneVol.value;
+      mainVol.dispatchEvent(new Event("input"));
+    };
+
+    mainVol.addEventListener("input", () => {
+      cloneVol.value = mainVol.value;
+      cloneVolLbl.textContent = `${mainVol.value}%`;
+    });
+  }
+
+  function bootNewFeatures() {
+    setTimeout(() => {
+      injectAutoDjToggleInProCard();
+      injectCleanVolumeCloneInEq();
+    }, 120);
+    injectRingtoneButtonInPlayer();
+  }
+
+  document.addEventListener("DOMContentLoaded", bootNewFeatures);
+  if (document.readyState !== "loading") bootNewFeatures();
+})();
+
 /* ==================== CAR / DRIVE MODE WAKE-WORD ("AD") VOICE ASSISTANT ==================== */
 (function initDriveVoiceControl() {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -3745,7 +3631,6 @@ function startVisualizerLoop() {
   let commandExecuted = false;
   let savedVolumeBeforeCommand = null;
 
-  // Wake-word variations that speech recognition hears when user says "AD"
   const WAKE_REGEX = /\b(ad|a\s*d|adi|ed|ady|hey\s*ad|ok\s*ad|hello\s*ad)\b/i;
 
   const PHONETIC_FIXES = {
@@ -3814,16 +3699,15 @@ function startVisualizerLoop() {
     return 1 - dp[m][n] / Math.max(m, n);
   }
 
-  // Pleasant wake chime using Web Audio API
   function playWakeChime() {
     try {
-      const ctx = (typeof audioCtx !== "undefined" && audioCtx) ? audioCtx : new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
-      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.09); // A5
-      g.gain.setValueAtTime(0.18, ctx.currentTime);
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.09);
+      g.gain.setValueAtTime(0.15, ctx.currentTime);
       g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.24);
       osc.connect(g);
       g.connect(ctx.destination);
@@ -3852,14 +3736,7 @@ function startVisualizerLoop() {
       savedVolumeBeforeCommand = Number(volSlider?.value || 25);
     }
     const dipVol = Math.min(savedVolumeBeforeCommand, 8) / 100;
-    const boost = Number(document.getElementById("boostSlider")?.value || 100) / 100;
-
-    if (typeof gainNode !== "undefined" && gainNode && typeof audioCtx !== "undefined" && audioCtx) {
-      gainNode.gain.setTargetAtTime(dipVol * boost, audioCtx.currentTime, 0.04);
-    }
-    if (typeof radioAudio !== "undefined" && radioAudio) {
-      radioAudio.volume = dipVol;
-    }
+    applyGainValue(dipVol, true);
   }
 
   function restoreMusicVolume() {
@@ -3867,22 +3744,13 @@ function startVisualizerLoop() {
       ? savedVolumeBeforeCommand
       : Number(document.getElementById("volSlider")?.value || 25);
     savedVolumeBeforeCommand = null;
-    const vol = targetVolPct / 100;
-    const boost = Number(document.getElementById("boostSlider")?.value || 100) / 100;
-
-    if (typeof audioCtx !== "undefined" && audioCtx && audioCtx.state === "suspended") {
+    if (audioCtx && audioCtx.state === "suspended") {
       audioCtx.resume().catch(() => {});
     }
-    if (typeof gainNode !== "undefined" && gainNode && typeof audioCtx !== "undefined" && audioCtx) {
-      gainNode.gain.setTargetAtTime(vol * boost, audioCtx.currentTime, 0.05);
-    }
-    if (typeof radioAudio !== "undefined" && radioAudio) {
-      radioAudio.volume = vol;
-    }
+    applyGainValue(targetVolPct / 100, true);
   }
 
   function setVoiceUI(msg, mode = "off") {
-    // mode: "off" | "standby" | "awake"
     const statusEl = document.getElementById("driveVoiceStatus");
     const btnEl = document.getElementById("driveVoiceBtn");
     if (statusEl) statusEl.textContent = msg;
@@ -4087,7 +3955,6 @@ function startVisualizerLoop() {
   }
 
   function processSpeechAlternatives(alternatives, isFinal) {
-    // Check if any alternative contains the wake word "AD"
     let wakeDetected = false;
     const strippedCommands = [];
 
@@ -4099,21 +3966,17 @@ function startVisualizerLoop() {
       }
     });
 
-    // Case 1: User is in Standby and says "AD" (or "AD play Genda Phool")
     if (!isAwakeForCommand) {
       if (wakeDetected) {
         enterAwakeState();
         if (strippedCommands.length) {
-          // User spoke "AD + command" in one breath!
           executeCommandAfterWake(strippedCommands, isFinal);
         }
       }
       return;
     }
 
-    // Case 2: Already Awake after hearing "AD", now listening to command
     const cmdsToUse = strippedCommands.length ? strippedCommands : alternatives;
-    // Ignore bare "AD" repetition while already awake
     if (cmdsToUse.every(c => WAKE_REGEX.test(c) && c.trim().length <= 4)) return;
 
     executeCommandAfterWake(cmdsToUse, isFinal);
@@ -4131,7 +3994,6 @@ function startVisualizerLoop() {
       return;
     }
 
-    // Unlock SpeechSynthesis on user tap
     if ("speechSynthesis" in window) {
       try {
         const u = new SpeechSynthesisUtterance("");
@@ -4219,511 +4081,7 @@ function startVisualizerLoop() {
     }
   });
 })();
-  /* -------------------- 1. AUTO-DJ / MOOD-MATCHED SMART QUEUE -------------------- */
-  function pickSmartNextSong() {
-    if (!Array.isArray(state.songs) || state.songs.length <= 1) return -1;
-    const current = state.songs[state.currentIndex];
-    if (!current) return (state.currentIndex + 1) % state.songs.length;
 
-    if (current.id) {
-      recentAutoDjHistory.push(current.id);
-      if (recentAutoDjHistory.length > 6) recentAutoDjHistory.shift();
-    }
-
-    const curLang = (current.language || "").toLowerCase();
-    const curCat = (current.category || "").toLowerCase();
-    const curAlb = typeof cleanAlbumName === "function" ? cleanAlbumName(current.album).toLowerCase() : "";
-
-    let bestScore = -999;
-    let candidates = [];
-
-    state.songs.forEach((s, idx) => {
-      if (idx === state.currentIndex) return;
-      let score = 0;
-      const sLang = (s.language || "").toLowerCase();
-      const sCat = (s.category || "").toLowerCase();
-      const sAlb = typeof cleanAlbumName === "function" ? cleanAlbumName(s.album).toLowerCase() : "";
-
-      if (curLang && sLang === curLang) score += 5;
-      if (curCat && sCat === curCat) score += 4;
-      if (curAlb && sAlb === curAlb) score += 1;
-      if (recentAutoDjHistory.includes(s.id)) score -= 12;
-
-      score += Math.random() * 2.5; // Slight variety among top matches
-
-      if (score > bestScore) {
-        bestScore = score;
-        candidates = [idx];
-      } else if (Math.abs(score - bestScore) < 0.5) {
-        candidates.push(idx);
-      }
-    });
-
-    return candidates.length
-      ? candidates[Math.floor(Math.random() * candidates.length)]
-      : (state.currentIndex + 1) % state.songs.length;
-  }
-
-  // Override playNextTrack so Auto-DJ picks mood-matched song when active
-  if (typeof playNextTrack === "function") {
-    const origPlayNext = playNextTrack;
-    playNextTrack = function () {
-      if (state.isRadioMode) {
-        origPlayNext();
-        return;
-      }
-      if (state.autoDjEnabled && !state.shuffle && state.songs.length > 1) {
-        const smartIdx = pickSmartNextSong();
-        if (smartIdx !== -1) {
-          playSongAtIndex(smartIdx);
-          return;
-        }
-      }
-      origPlayNext();
-    };
-  }
-
-  function injectAutoDjToggleInProCard() {
-    const proCard = document.getElementById("adProToolsCard") || document.getElementById("eqTab");
-    if (!proCard || document.getElementById("adAutoDjRow")) return;
-
-    const row = document.createElement("div");
-    row.id = "adAutoDjRow";
-    row.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding:10px 12px;border-radius:12px;background:rgba(6,182,212,0.12);border:1px solid rgba(56,189,248,0.35);";
-    row.innerHTML = `
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="font-size:16px;">🎧</span>
-        <div>
-          <div style="font-size:13px;font-weight:700;color:#f3e8ff;">Auto-DJ Smart Queue</div>
-          <div style="font-size:10.5px;color:#7dd3fc;">Plays mood & language matched next track</div>
-        </div>
-      </div>
-      <label class="switch" style="transform:scale(0.9);">
-        <input type="checkbox" id="autoDjToggle" ${state.autoDjEnabled ? "checked" : ""}>
-        <span class="slider round"></span>
-      </label>
-    `;
-    proCard.appendChild(row);
-
-    document.getElementById("autoDjToggle").onchange = e => {
-      state.autoDjEnabled = e.target.checked;
-      localStorage.setItem("ad_music_autodj", state.autoDjEnabled ? "1" : "0");
-      if (typeof showToast === "function") {
-        showToast(state.autoDjEnabled ? "🎧 Auto-DJ Smart Queue ON" : "Auto-DJ OFF");
-      }
-    };
-  }
-
-  /* -------------------- 2. CUSTOM RINGTONE / CLIP CUTTER (15s - 30s) -------------------- */
-  function audioBufferToWavBlob(audioBuffer) {
-    const numChannels = audioBuffer.numberOfChannels;
-    const sampleRate = audioBuffer.sampleRate;
-    const length = audioBuffer.length * numChannels * 2;
-    const buffer = new ArrayBuffer(44 + length);
-    const view = new DataView(buffer);
-
-    function writeStr(offset, str) {
-      for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
-    }
-
-    writeStr(0, "RIFF");
-    view.setUint32(4, 36 + length, true);
-    writeStr(8, "WAVE");
-    writeStr(12, "fmt ");
-    view.setUint32(16, 16, true);
-    view.setUint16(20, 1, true); // PCM
-    view.setUint16(22, numChannels, true);
-    view.setUint32(24, sampleRate, true);
-    view.setUint32(28, sampleRate * numChannels * 2, true);
-    view.setUint16(32, numChannels * 2, true);
-    view.setUint16(34, 16, true);
-    writeStr(36, "data");
-    view.setUint32(40, length, true);
-
-    let offset = 44;
-    const channels = [];
-    for (let c = 0; c < numChannels; c++) channels.push(audioBuffer.getChannelData(c));
-
-    for (let i = 0; i < audioBuffer.length; i++) {
-      for (let c = 0; c < numChannels; c++) {
-        let sample = Math.max(-1, Math.min(1, channels[c][i]));
-        view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
-        offset += 2;
-      }
-    }
-    return new Blob([buffer], { type: "audio/wav" });
-  }
-
-  function openRingtoneCutterModal() {
-    if (state.isRadioMode) {
-      if (typeof showToast === "function") showToast("Switch to Music mode to cut ringtone");
-      return;
-    }
-    const song = state.songs?.[state.currentIndex];
-    if (!song || !audio.src || !audio.duration || isNaN(audio.duration)) {
-      if (typeof showToast === "function") showToast("Play a song first to cut ringtone");
-      return;
-    }
-
-    const old = document.getElementById("adRingtoneModal");
-    if (old) old.remove();
-
-    const maxDur = Math.floor(audio.duration);
-    const initialStart = Math.min(Math.floor(audio.currentTime || 0), Math.max(0, maxDur - 15));
-    let clipLen = 20;
-    let previewTimer = null;
-
-    const modal = document.createElement("div");
-    modal.id = "adRingtoneModal";
-    modal.style.cssText = `
-      position:fixed; inset:0; z-index:99996; background:rgba(4,7,18,0.88);
-      backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; padding:16px;
-    `;
-    modal.innerHTML = `
-      <div style="width:100%;max-width:390px;background:#100c24;border:1px solid rgba(168,85,247,0.45);border-radius:20px;padding:18px;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.8);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;font-size:16px;color:#e9d5ff;">✂️ Ringtone / Clip Cutter</h3>
-          <button id="closeRtModal" style="background:rgba(255,255,255,0.1);border:none;color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;">✕</button>
-        </div>
-        <div style="font-size:12.5px;color:#38bdf8;font-weight:600;margin-bottom:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-          🎵 ${song.title}
-        </div>
-
-        <div style="margin-bottom:12px;">
-          <div style="display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;margin-bottom:6px;">
-            <span>Start Position</span>
-            <strong id="rtStartLabel" style="color:#00f5d4;">${formatTime(initialStart)}</strong>
-          </div>
-          <input type="range" id="rtStartSlider" min="0" max="${Math.max(1, maxDur - 5)}" value="${initialStart}" style="width:100%;accent-color:#a855f7;">
-        </div>
-
-        <div style="margin-bottom:14px;">
-          <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">Clip Duration</div>
-          <div style="display:flex;gap:8px;">
-            <button class="ad-mini-pill rt-len-btn" data-len="15">15 sec</button>
-            <button class="ad-mini-pill rt-len-btn active" data-len="20">20 sec</button>
-            <button class="ad-mini-pill rt-len-btn" data-len="30">30 sec</button>
-          </div>
-        </div>
-
-        <div id="rtStatusText" style="font-size:11.5px;color:#c084fc;text-align:center;min-height:18px;margin-bottom:10px;">
-          Ready to trim & download
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;">
-          <button id="rtPreviewBtn" style="padding:10px;border-radius:12px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.16);color:#7dd3fc;font-weight:700;font-size:13px;cursor:pointer;">
-            ▶ Preview
-          </button>
-          <button id="rtDownloadBtn" style="padding:10px;border-radius:12px;border:none;background:linear-gradient(135deg,#9333ea,#06b6d4);color:#fff;font-weight:700;font-size:13px;cursor:pointer;">
-            ⬇ Save Ringtone
-          </button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(modal);
-
-    const startSlider = document.getElementById("rtStartSlider");
-    const startLabel = document.getElementById("rtStartLabel");
-    const statusText = document.getElementById("rtStatusText");
-
-    startSlider.oninput = () => {
-      startLabel.textContent = formatTime(Number(startSlider.value));
-    };
-
-    modal.querySelectorAll(".rt-len-btn").forEach(btn => {
-      btn.onclick = () => {
-        modal.querySelectorAll(".rt-len-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        clipLen = Number(btn.dataset.len);
-      };
-    });
-
-    document.getElementById("rtPreviewBtn").onclick = () => {
-      clearTimeout(previewTimer);
-      const startSec = Number(startSlider.value);
-      audio.currentTime = startSec;
-      audio.play();
-      if (typeof setPlayingState === "function") setPlayingState(true);
-      statusText.textContent = `Playing ${clipLen}s preview from ${formatTime(startSec)}...`;
-      previewTimer = setTimeout(() => {
-        audio.pause();
-        if (typeof setPlayingState === "function") setPlayingState(false);
-        statusText.textContent = "Preview finished";
-      }, clipLen * 1000);
-    };
-
-    document.getElementById("rtDownloadBtn").onclick = async () => {
-      const btn = document.getElementById("rtDownloadBtn");
-      btn.disabled = true;
-      btn.textContent = "Cutting...";
-      statusText.textContent = "Decoding & trimming audio clip...";
-
-      try {
-        const startSec = Number(startSlider.value);
-        const res = await fetch(audio.src);
-        const arrayBuf = await res.arrayBuffer();
-        const decodeCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const decoded = await decodeCtx.decodeAudioData(arrayBuf);
-
-        const sr = decoded.sampleRate;
-        const startSample = Math.floor(startSec * sr);
-        const endSample = Math.min(decoded.length, Math.floor((startSec + clipLen) * sr));
-        const frameCount = Math.max(1, endSample - startSample);
-
-        const trimmed = decodeCtx.createBuffer(decoded.numberOfChannels, frameCount, sr);
-        for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
-          const srcData = decoded.getChannelData(ch);
-          const dstData = trimmed.getChannelData(ch);
-          for (let i = 0; i < frameCount; i++) {
-            // Smooth 0.15s fade-in & fade-out on ringtone edges
-            let gain = 1;
-            const fadeSamples = Math.floor(sr * 0.15);
-            if (i < fadeSamples) gain = i / fadeSamples;
-            else if (i > frameCount - fadeSamples) gain = (frameCount - i) / fadeSamples;
-            dstData[i] = srcData[startSample + i] * gain;
-          }
-        }
-
-        const wavBlob = audioBufferToWavBlob(trimmed);
-        const dlUrl = URL.createObjectURL(wavBlob);
-        const a = document.createElement("a");
-        const safeName = (song.title || "AD_Ringtone").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 28);
-        a.href = dlUrl;
-        a.download = `${safeName}_Ringtone_${clipLen}s.wav`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
-
-        statusText.textContent = "✅ Ringtone saved to Downloads!";
-        if (typeof showToast === "function") showToast("✂️ Ringtone saved!");
-      } catch (err) {
-        statusText.textContent = "⚠️ Could not cut cloud stream (download track offline first)";
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "⬇ Save Ringtone";
-      }
-    };
-
-    const closeModal = () => {
-      clearTimeout(previewTimer);
-      modal.remove();
-    };
-    document.getElementById("closeRtModal").onclick = closeModal;
-    modal.onclick = e => { if (e.target === modal) closeModal(); };
-  }
-
-  function injectRingtoneButtonInPlayer() {
-    const offlineBtn = document.getElementById("offlineBtn");
-    if (!offlineBtn || document.getElementById("ringtoneCutBtn")) return;
-
-    const btn = offlineBtn.cloneNode(false);
-    btn.id = "ringtoneCutBtn";
-    btn.title = "Cut Ringtone (15s-30s)";
-    btn.innerHTML = "✂️";
-    btn.style.fontSize = "15px";
-    offlineBtn.parentElement.insertBefore(btn, offlineBtn.nextSibling);
-    btn.onclick = openRingtoneCutterModal;
-
-    // Hide in Radio mode just like offlineBtn
-    const origSync = syncPlayerModeControls;
-    syncPlayerModeControls = function (isRadio) {
-      origSync(isRadio);
-      const rtBtn = document.getElementById("ringtoneCutBtn");
-      if (rtBtn) rtBtn.style.display = isRadio ? "none" : "";
-    };
-  }
-
-  function bootNewFeatures() {
-    setTimeout(injectAutoDjToggleInProCard, 120);
-    injectRingtoneButtonInPlayer();
-  }
-
-  document.addEventListener("DOMContentLoaded", bootNewFeatures);
-  if (document.readyState !== "loading") bootNewFeatures();
-
-/* ==================== EQ TAB VOLUME & BOOST CLONE (CLEAN SIZE + BIG SPARK & FIRE FX) ==================== */
-(function initEqVolumeClone() {
-  if (!document.getElementById("adEqVolFxStyles")) {
-    const st = document.createElement("style");
-    st.id = "adEqVolFxStyles";
-    st.textContent = `
-      /* 0-100% Large Cyan-Purple Spark Particle */
-      .ad-vol-spark {
-        position: fixed;
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        pointer-events: none;
-        z-index: 99999;
-        background: radial-gradient(circle, #ffffff 0%, #38bdf8 50%, #a855f7 100%);
-        box-shadow: 0 0 10px #00f5d4, 0 0 18px #a855f7;
-        animation: adVolSparkAnim 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      }
-      @keyframes adVolSparkAnim {
-        0%   { opacity: 1; transform: translate(-50%, -50%) scale(1.35); }
-        100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.1); }
-      }
-
-      /* 100-200% Large Rising Fire Flame Particle */
-      .ad-vol-fire {
-        position: fixed;
-        width: 14px;
-        height: 20px;
-        border-radius: 50% 50% 35% 35%;
-        pointer-events: none;
-        z-index: 99999;
-        background: radial-gradient(circle at 50% 70%, #fef08a 0%, #f97316 55%, #dc2626 95%);
-        box-shadow: 0 0 14px #f97316, 0 0 24px #ef4444;
-        filter: blur(0.4px);
-        animation: adVolFireRise 0.65s ease-out forwards;
-      }
-      @keyframes adVolFireRise {
-        0%   { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(0deg); }
-        50%  { opacity: 0.95; transform: translate(calc(-50% + var(--fx) * 0.5), calc(-50% - 34px)) scale(1.35) rotate(var(--rot)); }
-        100% { opacity: 0; transform: translate(calc(-50% + var(--fx)), calc(-50% - 72px)) scale(0.25) rotate(calc(var(--rot) * 1.5)); }
-      }
-    `;
-    document.head.appendChild(st);
-  }
-
-  let lastFxTime = 0;
-
-  function spawnSparkAboveFinger(x, y) {
-    const now = performance.now();
-    if (now - lastFxTime < 35) return;
-    lastFxTime = now;
-
-    const originY = Math.max(28, y - 42);
-    for (let i = 0; i < 8; i++) {
-      const sp = document.createElement("span");
-      sp.className = "ad-vol-spark";
-      const angle = -Math.PI + Math.random() * Math.PI;
-      const dist = 18 + Math.random() * 34;
-      sp.style.left = `${x}px`;
-      sp.style.top = `${originY}px`;
-      sp.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
-      sp.style.setProperty("--dy", `${Math.sin(angle) * dist - 10}px`);
-      document.body.appendChild(sp);
-      setTimeout(() => sp.remove(), 560);
-    }
-  }
-
-  function spawnFireAboveFinger(x, y, intensity = 1) {
-    const now = performance.now();
-    if (now - lastFxTime < 32) return;
-    lastFxTime = now;
-
-    const originY = Math.max(30, y - 44);
-    const flames = Math.max(4, Math.round(4 + intensity * 5));
-    for (let i = 0; i < flames; i++) {
-      const fl = document.createElement("span");
-      fl.className = "ad-vol-fire";
-      const spreadX = (Math.random() - 0.5) * 44;
-      const rot = `${(Math.random() - 0.5) * 35}deg`;
-      fl.style.left = `${x + (Math.random() - 0.5) * 18}px`;
-      fl.style.top = `${originY}px`;
-      fl.style.setProperty("--fx", `${spreadX}px`);
-      fl.style.setProperty("--rot", rot);
-      document.body.appendChild(fl);
-      setTimeout(() => fl.remove(), 660);
-    }
-  }
-
-  function getThumbScreenCoords(slider) {
-    const rect = slider.getBoundingClientRect();
-    const min = Number(slider.min || 0);
-    const max = Number(slider.max || 100);
-    const val = Number(slider.value || 0);
-    const ratio = (val - min) / Math.max(1, max - min);
-    const x = rect.left + 8 + ratio * (rect.width - 16);
-    const y = rect.top + rect.height / 2;
-    return { x, y, ratio };
-  }
-
-  function injectVolumeCloneInEq() {
-    const eqTab = document.getElementById("eqTab");
-    const mainVol = document.getElementById("volSlider");
-    const mainBoost = document.getElementById("boostSlider");
-    if (!eqTab || !mainVol || document.getElementById("eqVolCloneCard")) return;
-
-    const card = document.createElement("div");
-    card.id = "eqVolCloneCard";
-    card.className = "ad-pro-card";
-    card.style.marginTop = "12px";
-    card.innerHTML = `
-      <div class="ad-pro-title">
-        <span>🔊 Master Volume</span>
-        <span id="eqCloneVolVal" style="font-size:12px;color:#00f5d4;">${mainVol.value}%</span>
-      </div>
-      <input type="range" id="eqCloneVolSlider" min="0" max="100" step="1" value="${mainVol.value}" style="width:100%;accent-color:#00f5d4;cursor:pointer;">
-
-      <div id="eqCloneBoostWrap" style="margin-top:14px;display:${state.isRadioMode ? "none" : "block"};">
-        <div class="ad-pro-title">
-          <span>🚀 Preamp Boost</span>
-          <span id="eqCloneBoostVal" style="font-size:12px;color:#f97316;">${mainBoost ? mainBoost.value : 100}%</span>
-        </div>
-        <input type="range" id="eqCloneBoostSlider" min="100" max="200" step="1" value="${mainBoost ? mainBoost.value : 100}" style="width:100%;accent-color:#f97316;cursor:pointer;">
-      </div>
-    `;
-
-    const proCard = document.getElementById("adProToolsCard");
-    if (proCard) eqTab.insertBefore(card, proCard);
-    else eqTab.appendChild(card);
-
-    const cloneVol = document.getElementById("eqCloneVolSlider");
-    const cloneVolLbl = document.getElementById("eqCloneVolVal");
-    const cloneBoost = document.getElementById("eqCloneBoostSlider");
-    const cloneBoostLbl = document.getElementById("eqCloneBoostVal");
-
-    // 1. 0-100% Volume -> Sync + Large Spark Above Finger (No Floating Percentage Badge)
-    cloneVol.oninput = () => {
-      cloneVolLbl.textContent = `${cloneVol.value}%`;
-      mainVol.value = cloneVol.value;
-      mainVol.dispatchEvent(new Event("input"));
-
-      const pos = getThumbScreenCoords(cloneVol);
-      spawnSparkAboveFinger(pos.x, pos.y);
-    };
-
-    // 2. 100-200% Boost -> Sync + Large Fire Above Finger (No Floating Percentage Badge)
-    if (cloneBoost && mainBoost) {
-      cloneBoost.oninput = () => {
-        cloneBoostLbl.textContent = `${cloneBoost.value}%`;
-        mainBoost.value = cloneBoost.value;
-        mainBoost.dispatchEvent(new Event("input"));
-
-        const pos = getThumbScreenCoords(cloneBoost);
-        spawnFireAboveFinger(pos.x, pos.y, pos.ratio);
-      };
-    }
-
-    // 3. Main Player -> EQ Clone Sync
-    mainVol.addEventListener("input", () => {
-      cloneVol.value = mainVol.value;
-      cloneVolLbl.textContent = `${mainVol.value}%`;
-    });
-
-    if (mainBoost && cloneBoost) {
-      mainBoost.addEventListener("input", () => {
-        cloneBoost.value = mainBoost.value;
-        cloneBoostLbl.textContent = `${mainBoost.value}%`;
-      });
-    }
-
-    if (typeof syncPlayerModeControls === "function") {
-      const origSync = syncPlayerModeControls;
-      syncPlayerModeControls = function (isRadio) {
-        origSync(isRadio);
-        const wrap = document.getElementById("eqCloneBoostWrap");
-        if (wrap) wrap.style.display = isRadio ? "none" : "block";
-      };
-    }
-  }
-
-  document.addEventListener("DOMContentLoaded", () => setTimeout(injectVolumeCloneInEq, 150));
-  if (document.readyState !== "loading") setTimeout(injectVolumeCloneInEq, 150);
-})();
 /* ==================== TAP-TO-DANCE BEAT-REACTIVE NEON DANCER (CIRCLE ONLY) ==================== */
 (function initTapDancingMan() {
   if (!document.getElementById("adDancingManStyles")) {
@@ -4817,34 +4175,22 @@ function startVisualizerLoop() {
         </defs>
 
         <g id="dancerBodyGroup" filter="url(#neonManGlow)" stroke="url(#neonManGrad)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
-          <!-- Head + Headphones -->
           <g id="dancerHead">
             <circle cx="60" cy="26" r="10.5" fill="rgba(0,245,212,0.18)"/>
             <path d="M 48 25 A 12 12 0 0 1 72 25" stroke="#f0abfc" stroke-width="3.2"/>
             <circle cx="48" cy="26" r="3" fill="#00f5d4" stroke="none"/>
             <circle cx="72" cy="26" r="3" fill="#00f5d4" stroke="none"/>
           </g>
-
-          <!-- Torso -->
           <path id="dancerTorso" d="M 60 38 L 60 66" stroke-width="6"/>
-
-          <!-- Left Arm (Elbow + Hand) -->
           <polyline id="dancerLeftArm" points="60,44 43,36 33,22"/>
-
-          <!-- Right Arm (Elbow + Hand) -->
           <polyline id="dancerRightArm" points="60,44 77,52 89,40"/>
-
-          <!-- Left Leg (Knee + Foot) -->
           <polyline id="dancerLeftLeg" points="60,66 47,84 41,102"/>
-
-          <!-- Right Leg (Knee + Foot) -->
           <polyline id="dancerRightLeg" points="60,66 74,83 81,101"/>
         </g>
       </svg>
     `;
     parent.appendChild(overlay);
 
-    // Sirf circle ke andar tap karne par hi toggle ho
     function handleCircleTap(e) {
       e.stopPropagation();
       dancerActive = !dancerActive;
@@ -4881,14 +4227,14 @@ function startVisualizerLoop() {
       const isPlayingNow = Boolean(state.isPlaying);
       let beatPower = 0;
 
-      if (isPlayingNow && !state.isRadioMode && typeof analyserNode !== "undefined" && analyserNode) {
+      if (isPlayingNow && !state.isRadioMode && analyserNode) {
         if (!dancerFreqData || dancerFreqData.length !== analyserNode.frequencyBinCount) {
           dancerFreqData = new Uint8Array(analyserNode.frequencyBinCount);
         }
         analyserNode.getByteFrequencyData(dancerFreqData);
         let low = 0;
         for (let i = 1; i < 7; i++) low += dancerFreqData[i] || 0;
-        beatPower = Math.max(0, (low / 6 - 95) / 145); // 0 to 1+
+        beatPower = Math.max(0, (low / 6 - 95) / 145);
       } else if (isPlayingNow) {
         beatPower = 0.45 + Math.sin(dancePhase * 1.6) * 0.35;
       }
@@ -4901,15 +4247,9 @@ function startVisualizerLoop() {
       const groove = Math.sin(dancePhase);
       const oppGroove = Math.cos(dancePhase);
 
-      if (bodyG) {
-        bodyG.setAttribute("transform", `translate(${swayX.toFixed(1)}, ${(-bounceY).toFixed(1)})`);
-      }
-      if (headG) {
-        const headTilt = groove * (isPlayingNow ? 10 : 2);
-        headG.setAttribute("transform", `rotate(${headTilt.toFixed(1)} 60 36)`);
-      }
+      if (bodyG) bodyG.setAttribute("transform", `translate(${swayX.toFixed(1)}, ${(-bounceY).toFixed(1)})`);
+      if (headG) headG.setAttribute("transform", `rotate(${(groove * (isPlayingNow ? 10 : 2)).toFixed(1)} 60 36)`);
 
-      // Dynamic Arms (Disco / Hip-Hop wave synced to beat)
       if (leftArm && rightArm) {
         const lElbowX = 42 + groove * 4;
         const lElbowY = 38 - oppGroove * 8 - beatPower * 6;
@@ -4924,7 +4264,6 @@ function startVisualizerLoop() {
         rightArm.setAttribute("points", `60,44 ${rElbowX.toFixed(1)},${rElbowY.toFixed(1)} ${rHandX.toFixed(1)},${rHandY.toFixed(1)}`);
       }
 
-      // Dynamic Legs (Knee bend & foot step)
       if (leftLeg && rightLeg) {
         const lKneeX = 46 - Math.abs(groove) * 5;
         const lKneeY = 83 + bounceY * 0.35;
@@ -4940,8 +4279,7 @@ function startVisualizerLoop() {
       }
 
       if (floor) {
-        const floorScale = 0.85 + beatPower * 0.35;
-        floor.style.transform = `scaleX(${floorScale.toFixed(2)})`;
+        floor.style.transform = `scaleX(${(0.85 + beatPower * 0.35).toFixed(2)})`;
       }
     }
 
@@ -4951,6 +4289,7 @@ function startVisualizerLoop() {
   document.addEventListener("DOMContentLoaded", () => setTimeout(setupCircleDancer, 150));
   if (document.readyState !== "loading") setTimeout(setupCircleDancer, 150);
 })();
+
 /* ==================== FORCE DEFAULT VOLUME TO 25% ON APP OPEN ==================== */
 (function forceDefaultVolume25() {
   function applyDefaultVol() {
@@ -4960,18 +4299,16 @@ function startVisualizerLoop() {
     const cloneVolLbl = document.getElementById("eqCloneVolVal");
 
     if (volSlider) {
+      volSlider.max = "100";
       volSlider.value = "25";
       if (volVal) volVal.textContent = "25%";
     }
     if (cloneVol) {
+      cloneVol.max = "100";
       cloneVol.value = "25";
       if (cloneVolLbl) cloneVolLbl.textContent = "25%";
     }
-    if (typeof radioAudio !== "undefined") radioAudio.volume = 0.25;
-    if (typeof gainNode !== "undefined" && gainNode) {
-      const boost = Number(document.getElementById("boostSlider")?.value || 100) / 100;
-      gainNode.gain.value = 0.25 * boost;
-    }
+    applyGainValue(0.25, false);
   }
 
   document.addEventListener("DOMContentLoaded", applyDefaultVol);
