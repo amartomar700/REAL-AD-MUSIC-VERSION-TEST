@@ -1,0 +1,115 @@
+<main id="playerTab" class="tab-view active player-view">
+  <div class="ad-mode-switch-bar">
+    <span class="ad-mode-lbl active" id="modeLblMusic">MUSIC</span>
+    <label class="ad-reactor-switch" title="Left: Music Player | Right: Live FM Radio">
+      <input type="checkbox" id="modeReactorToggle" class="ad-reactor-input" />
+      <div class="ad-reactor-casing">
+        <div class="ad-reactor-track">
+          <div class="ad-plasma-beam"></div>
+        </div>
+        <div class="ad-reactor-slider">
+          <div class="ad-slider-vents"></div>
+          <div class="ad-reactor-core">
+            <div class="ad-core-inner"></div>
+          </div>
+        </div>
+      </div>
+    </label>
+    <span class="ad-mode-lbl" id="modeLblRadio">RADIO</span>
+  </div>
+
+  <!-- Center Cover Art -->
+  <div class="cover-stage">
+    <div id="coverBox" class="cover-box">
+      <img id="playerCoverImg" src="" alt="Cover" />
+      <div id="playerCoverFallback" class="cover-fallback">AD</div>
+    </div>
+  </div>
+
+  <!-- Song Title & Artist -->
+  <div class="track-meta">
+    <h1 id="playerTitle" class="song-title">Select a Track</h1>
+    <p id="playerArtist" class="song-artist">AD Music Library</p>
+  </div>
+
+  <!-- Utility Action Row: Crisp SVG Icons -->
+  <div class="utility-row">
+    <button type="button" id="volToggleBtn" class="icon-btn" title="Volume & Boost">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+    </button>
+
+    <span id="radioInlineStatus" class="radio-inline-status hidden"></span>
+
+    <button type="button" id="loopBtn" class="icon-btn" title="Repeat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="17 1 21 5 17 9"></polyline>
+        <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+        <polyline points="7 23 3 19 7 15"></polyline>
+        <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+      </svg>
+    </button>
+
+    <button type="button" id="shuffleBtn" class="icon-btn" title="Shuffle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="16 3 21 3 21 8"></polyline>
+        <line x1="4" y1="20" x2="21" y2="3"></line>
+        <polyline points="21 16 21 21 16 21"></polyline>
+        <line x1="15" y1="15" x2="21" y2="21"></line>
+        <line x1="4" y1="4" x2="9" y2="9"></line>
+      </svg>
+    </button>
+
+    <button type="button" id="favBtn" class="icon-btn" title="Favorite">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+      </svg>
+    </button>
+
+    <button type="button" id="offlineBtn" class="icon-btn" title="Save Offline">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Pop-up Volume (0-100%) + Auto-Unlocking Boost (100-200%) -->
+  <div id="volumeDrawer" class="volume-drawer hidden">
+    <div class="vol-line">
+      <span>Vol</span>
+      <input type="range" id="volSlider" min="0" max="100" value="25" />
+      <span id="volVal">25%</span>
+    </div>
+    <div id="boostLine" class="vol-line boost-line">
+      <span class="boost-tag">⚡ Boost</span>
+      <input type="range" id="boostSlider" min="100" max="200" value="100" />
+      <span id="boostVal">100%</span>
+    </div>
+  </div>
+
+  <!-- Timeline Seek Bar -->
+  <div class="seek-area">
+    <div class="time-labels">
+      <span id="currentTime">0:00</span>
+      <span id="totalTime">0:00</span>
+    </div>
+    <input type="range" id="seekSlider" min="0" max="100" value="0" step="0.1" />
+  </div>
+
+  <!-- Primary Transport Controls (-10s, Prev, Rotating Glowing logo.png, Next, +10s) -->
+  <div class="transport-row">
+    <button type="button" id="rew10Btn" class="skip-btn" title="-10 Seconds">-10s</button>
+    <button type="button" id="prevBtn" class="ctrl-btn" title="Previous">⏮</button>
+    <button type="button" id="playPauseBtn" class="logo-play-btn" title="Play / Pause">
+      <img src="logo.png" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" alt="Play" />
+      <span class="logo-text-fallback" style="display:none;">AD</span>
+    </button>
+    <button type="button" id="nextBtn" class="ctrl-btn" title="Next">⏭</button>
+    <button type="button" id="fwd10Btn" class="skip-btn" title="+10 Seconds">+10s</button>
+  </div>
+</main>
