@@ -1,4 +1,106 @@
 <section id="settingsTab" class="tab-view scrollable-view">
+  <style>
+    /* Latest generated code highlight box right below generator */
+    .latest-code-banner {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(20, 184, 166, 0.12);
+      border: 1px solid rgba(20, 184, 166, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .latest-code-banner.hidden { display: none; }
+    .latest-code-val {
+      font-family: monospace;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: #2dd4bf;
+    }
+    .latest-code-meta {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* Clean expandable Registered Users list */
+    .user-acc-item {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      overflow: hidden;
+    }
+    .user-acc-header {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #f1f5f9;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+    .user-acc-header:hover {
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .user-acc-chevron {
+      font-size: 11px;
+      color: #94a3b8;
+      transition: transform 0.2s ease;
+    }
+    .user-acc-item.open .user-acc-chevron {
+      transform: rotate(180deg);
+      color: #2dd4bf;
+    }
+    .user-acc-actions {
+      display: none;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 0 12px 12px 12px;
+    }
+    .user-acc-item.open .user-acc-actions {
+      display: grid;
+    }
+    .u-act-btn {
+      padding: 7px 4px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-align: center;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+    .u-act-btn:active { transform: scale(0.96); }
+    .u-btn-revoke {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+    .u-btn-reset {
+      background: rgba(56, 189, 248, 0.16);
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    .u-btn-block {
+      background: rgba(168, 85, 247, 0.16);
+      color: #c084fc;
+      border-color: rgba(168, 85, 247, 0.4);
+    }
+    .u-btn-delete {
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+  </style>
+
   <!-- Profile Card -->
   <div class="card">
     <h3>Profile & Account</h3>
@@ -73,9 +175,20 @@
       </select>
       <button type="button" id="genCodeBtn" class="btn-primary">Generate</button>
     </div>
-    <div id="adminCodesList" class="admin-sublist"></div>
 
-    <!-- Registered Users -->
+    <!-- ONLY THE NEWLY GENERATED CODE SHOWS HERE -->
+    <div id="latestGeneratedCodeBox" class="latest-code-banner hidden">
+      <div>
+        <div class="latest-code-meta">New Generated Code</div>
+        <div id="latestGeneratedCodeText" class="latest-code-val"></div>
+      </div>
+      <button type="button" id="copyLatestCodeBtn" class="btn-chip">Copy</button>
+    </div>
+
+    <!-- Hidden container so existing admin-settings.js doesn't break -->
+    <div id="adminCodesList" class="hidden"></div>
+
+    <!-- Registered Users (Name only -> Click to show Revoke, Reset, Block, Delete) -->
     <h4>Registered Users</h4>
     <div id="adminUsersList" class="admin-sublist"></div>
   </div>
