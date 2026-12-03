@@ -1,377 +1,356 @@
-<section id="playerTab" class="tab-view player-view active ui-variant-round">
+<section id="playerTab" class="tab-view player-view active ui-variant-square">
   <style>
-    #playerTab.neon-player-root {
-      position: relative;
+    #playerTab.ad-u1-root {
       width: 100%;
       height: 100%;
-      padding: 6px 12px 14px;
+      padding: 8px 12px 16px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      overflow-y: auto;
-      overflow-x: hidden;
-      background:
-        radial-gradient(circle at 18% 28%, rgba(0, 240, 255, 0.2), transparent 44%),
-        radial-gradient(circle at 86% 24%, rgba(196, 41, 255, 0.24), transparent 46%),
-        radial-gradient(circle at 50% 82%, rgba(41, 121, 255, 0.22), transparent 55%),
-        linear-gradient(180deg, #040715 0%, #091030 52%, #040612 100%);
-      color: #ffffff;
-    }
-
-    #playerTab .glass-box {
-      background: rgba(18, 26, 64, 0.48);
-      border: 1px solid rgba(145, 200, 255, 0.28);
-      backdrop-filter: blur(16px) saturate(140%);
-      -webkit-backdrop-filter: blur(16px) saturate(140%);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.24);
-    }
-
-    #playerTab .stage-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin: 4px 0 8px;
-      min-height: 210px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      color: #ffffff;
     }
 
-    /* Mode 1: Round 360 Visualizer */
-    #playerTab .round-stage {
+    #playerTab .ad-u1-top-split {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    #playerTab .ad-u1-cover-card {
       position: relative;
-      width: 210px;
-      height: 210px;
+      width: 54%;
+      min-width: 175px;
+      aspect-ratio: 3 / 4;
+      max-height: 295px;
+      border-radius: 22px;
+      padding: 3px;
+      background: linear-gradient(145deg, #22d3ee 0%, #a855f7 52%, #ec4899 100%);
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.25), 0 12px 28px rgba(0, 0, 0, 0.45);
       flex-shrink: 0;
+    }
+
+    #playerTab .ad-u1-cover-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 19px;
+      background: linear-gradient(155deg, #5eead4 0%, #60a5fa 48%, #c084fc 78%, #f472b6 100%);
       display: flex;
       align-items: center;
       justify-content: center;
-    }
-
-    #playerTab .radial-svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.45));
-      animation: adSpin360 22s linear infinite;
-    }
-
-    #playerTab.paused-state .radial-svg {
-      animation-play-state: paused;
-    }
-
-    #playerTab .round-disc {
+      overflow: hidden;
       position: relative;
-      width: 146px;
-      height: 146px;
-      border-radius: 50%;
-      padding: 4px;
-      background: linear-gradient(135deg, #00f0ff, #c429ff, #ff2a85);
-      box-shadow: 0 0 24px rgba(0, 240, 255, 0.5), 0 0 38px rgba(196, 41, 255, 0.45);
     }
 
-    #playerTab .round-disc img {
+    #playerTab .ad-u1-cover-inner img {
       width: 100%;
       height: 100%;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 2px solid #070b20;
-      display: block;
-    }
-
-    /* Mode 2: Square Portrait Thumbnail */
-    #playerTab .square-stage {
-      position: relative;
-      width: 196px;
-      height: 224px;
-      flex-shrink: 0;
-      border-radius: 18px;
-      padding: 4px;
-      background: linear-gradient(135deg, #00f0ff, #b829ff, #ff2a85);
-      box-shadow: 0 0 18px rgba(0, 240, 255, 0.35), 0 0 28px rgba(184, 41, 255, 0.35);
-    }
-
-    #playerTab .square-stage img {
-      width: 100%;
-      height: 100%;
-      border-radius: 14px;
       object-fit: cover;
       display: block;
     }
 
-    #playerTab.ui-variant-round .square-stage,
-    #playerTab.ui-variant-round .boost-volume-bar {
-      display: none;
-    }
-
-    #playerTab.ui-variant-square .round-stage,
-    #playerTab.ui-variant-square .drawer-volume-bar {
-      display: none;
-    }
-
-    #playerTab .right-swap-box {
+    #playerTab .ad-u1-right-col {
       flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
-      z-index: 2;
+      justify-content: center;
+      gap: 10px;
     }
 
-    #playerTab .mode-stack {
+    #playerTab .ad-u1-pill-dark {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      backdrop-filter: blur(12px);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #playerTab .ad-u1-wait-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #facc15;
+      box-shadow: 0 0 10px rgba(250, 204, 21, 0.85);
+      flex-shrink: 0;
+    }
+
+    #playerTab .ad-u1-mode-box {
       width: 100%;
-      max-width: 128px;
-      padding: 5px;
-      border-radius: 22px;
+      max-width: 158px;
+      padding: 6px;
+      border-radius: 24px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      backdrop-filter: blur(14px);
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
 
-    #playerTab .mode-btn {
+    #playerTab .ad-u1-mode-btn {
       width: 100%;
-      padding: 10px 8px;
-      border-radius: 16px;
+      padding: 11px 10px;
+      border-radius: 18px;
       border: 1px solid transparent;
       background: transparent;
-      color: #a6b7db;
-      font-size: 11px;
-      font-weight: 700;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
       cursor: pointer;
-      transition: all 0.22s ease;
+      transition: all 0.2s ease;
     }
 
-    #playerTab .mode-btn.active {
+    #playerTab .ad-u1-mode-btn.active {
       color: #ffffff;
-      background: linear-gradient(135deg, #1b76ff 0%, #b517ff 100%);
-      border-color: rgba(255, 255, 255, 0.55);
-      box-shadow: 0 0 16px rgba(181, 23, 255, 0.65);
+      background: linear-gradient(90deg, #2563eb 0%, #9333ea 100%);
+      border-color: rgba(255, 255, 255, 0.5);
+      box-shadow: 0 0 18px rgba(147, 51, 234, 0.65);
     }
 
-    #playerTab .ui-switch-chip {
-      padding: 6px 12px;
+    #playerTab .ad-u1-ui-chip {
+      padding: 7px 14px;
       border-radius: 999px;
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 700;
-      color: #00f0ff;
-      background: rgba(0, 240, 255, 0.14);
-      border: 1px solid rgba(0, 240, 255, 0.5);
+      color: #2dd4bf;
+      background: rgba(13, 38, 42, 0.75);
+      border: 1px solid rgba(45, 212, 191, 0.55);
       cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
     }
 
-    #playerTab .title-card {
-      padding: 10px 12px;
-      border-radius: 16px;
+    #playerTab .ad-u1-ui-chip:active {
+      transform: scale(0.96);
+      box-shadow: 0 0 14px rgba(45, 212, 191, 0.5);
+    }
+
+    #playerTab .ad-u1-meta-box {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 18px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
       text-align: center;
-      margin-bottom: 8px;
     }
 
-    #playerTab .track-title {
-      font-size: 15px;
+    #playerTab .ad-u1-title {
+      font-size: 16px;
       font-weight: 800;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    #playerTab .track-sub {
-      margin-top: 3px;
-      font-size: 11px;
-      color: #c2d0f0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    #playerTab .drawer-volume-bar {
-      max-height: 0;
-      opacity: 0;
-      overflow: hidden;
-      border-radius: 14px;
-      margin-bottom: 0;
-      padding: 0 12px;
-      transition: all 0.25s ease;
-    }
-
-    #playerTab .drawer-volume-bar.open {
-      max-height: 52px;
-      opacity: 1;
-      margin-bottom: 8px;
-      padding: 8px 12px;
-    }
-
-    #playerTab .boost-volume-bar {
-      padding: 8px 12px;
-      border-radius: 999px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-      font-size: 11px;
-      font-weight: 800;
-    }
-
-    #playerTab .vol-range {
-      flex: 1;
-      accent-color: #00f0ff;
-      cursor: pointer;
-    }
-
-    #playerTab .icon-actions {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-
-    #playerTab .circle-act {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      background: rgba(18, 27, 66, 0.65);
-      border: 1px solid rgba(145, 200, 255, 0.28);
       color: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    #playerTab .seek-line {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
-      font-size: 11px;
+    #playerTab .ad-u1-sub {
+      margin-top: 3px;
+      font-size: 12px;
+      color: #94a3b8;
     }
 
-    #playerTab .seek-range {
+    #playerTab .ad-u1-vol-bar {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    #playerTab .ad-u1-vol-bar input[type="range"] {
       flex: 1;
-      accent-color: #00f0ff;
+      accent-color: #22d3ee;
       cursor: pointer;
     }
 
-    #playerTab .transport-bar {
+    #playerTab .ad-u1-actions {
+      width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
+      padding: 2px 2px;
     }
 
-    #playerTab .t-pill {
-      padding: 10px 14px;
+    #playerTab .ad-u1-icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #e2e8f0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    #playerTab .ad-u1-icon-btn:active {
+      transform: scale(0.92);
+      border-color: #22d3ee;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.5);
+    }
+
+    #playerTab .ad-u1-seek-wrap {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    #playerTab .ad-u1-seek-wrap input[type="range"] {
+      flex: 1;
+      accent-color: #22d3ee;
+      cursor: pointer;
+    }
+
+    #playerTab .ad-u1-transport {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    #playerTab .ad-u1-skip {
+      padding: 10px 16px;
       border-radius: 999px;
-      background: rgba(18, 27, 68, 0.7);
-      border: 1px solid rgba(135, 190, 255, 0.32);
-      color: #ffffff;
-      font-size: 12px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: #f8fafc;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
     }
 
-    #playerTab .t-step {
+    #playerTab .ad-u1-step {
       width: 44px;
       height: 44px;
       border-radius: 50%;
-      background: rgba(18, 27, 68, 0.7);
-      border: 1px solid rgba(135, 190, 255, 0.32);
-      color: #ffffff;
-      display: flex;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: #f8fafc;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
+      font-size: 13px;
       cursor: pointer;
     }
 
-    #playerTab .t-play {
-      width: 62px;
-      height: 62px;
+    #playerTab .ad-u1-play {
+      width: 64px;
+      height: 64px;
       border-radius: 50%;
-      border: 2px solid #00f0ff;
-      background: radial-gradient(circle at 30% 30%, #2979ff, #15256b);
+      border: 2px solid #22d3ee;
+      background: radial-gradient(circle at 35% 30%, #3b82f6, #1e1b4b);
       color: #ffffff;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
+      font-size: 20px;
       cursor: pointer;
-      box-shadow: 0 0 22px rgba(0, 240, 255, 0.65);
-    }
-
-    @keyframes adSpin360 {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.55);
     }
   </style>
 
-  <div class="neon-player-root" id="neonPlayerRoot">
-    <!-- Middle Stage: Round 360 OR Square Portrait + Right Music/Radio Swap -->
-    <div class="stage-wrap">
-      <div class="round-stage" id="stageRound">
-        <svg class="radial-svg" id="radialRing" viewBox="0 0 220 220"></svg>
-        <div class="round-disc">
-          <img id="coverImg" src="logo.png" alt="Album Art" onerror="this.style.display='none'" />
+  <div class="ad-u1-root">
+    <!-- Left Thumbnail + Right Status/Mode Stack -->
+    <div class="ad-u1-top-split">
+      <div class="ad-u1-cover-card">
+        <div class="ad-u1-cover-inner">
+          <img
+            id="coverImg"
+            src="thumb/logo.png"
+            alt="AD Music Cover"
+            onerror="if(this.src.indexOf('logo.png')!==-1 && !this.dataset.fb){this.dataset.fb='1';this.src='logo.png';}else{this.style.display='none';}"
+          />
         </div>
       </div>
 
-      <div class="square-stage" id="stageSquare">
-        <img id="squareCoverImg" src="logo.png" alt="Album Art" onerror="this.style.display='none'" />
-      </div>
-
-      <div class="right-swap-box">
-        <div class="mode-stack glass-box">
-          <button type="button" class="mode-btn active" id="seg-music-btn">MUSIC</button>
-          <button type="button" class="mode-btn" id="seg-radio-btn">RADIO</button>
+      <div class="ad-u1-right-col">
+        <div class="ad-u1-pill-dark">
+          <span class="ad-u1-wait-dot"></span>
+          <span id="playerStatusText" style="color:#facc15;">WAITING</span>
         </div>
-        <button type="button" class="ui-switch-chip" id="toggleUiStyleBtn">UI: Round 360°</button>
+
+        <div class="ad-u1-pill-dark" id="playerStreamMeta">
+          <span>🌐 All • All</span>
+        </div>
+
+        <div class="ad-u1-mode-box">
+          <button type="button" class="ad-u1-mode-btn active" id="seg-music-btn">MUSIC</button>
+          <button type="button" class="ad-u1-mode-btn" id="seg-radio-btn">RADIO</button>
+        </div>
+
+        <button type="button" class="ad-u1-ui-chip" id="toggleUiStyleBtn">UI: Square (0–200%)</button>
       </div>
     </div>
 
-    <!-- Track Title -->
-    <div class="title-card glass-box">
-      <div class="track-title" id="trackTitle">Select a Track or Radio Station</div>
-      <div class="track-sub" id="trackArtist">AD Music PWA</div>
+    <!-- Track Title Card -->
+    <div class="ad-u1-meta-box">
+      <div class="ad-u1-title" id="trackTitle">Select a Track or Radio Station</div>
+      <div class="ad-u1-sub" id="trackArtist">AD Music PWA</div>
     </div>
 
-    <!-- Round Mode: Collapsible Volume Drawer -->
-    <div class="drawer-volume-bar glass-box" id="volumeDrawer">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <button type="button" id="drawerMuteBtn" class="circle-act" style="width:30px;height:30px;">🔇</button>
-        <input type="range" id="drawerVolSlider" class="vol-range" min="0" max="100" value="80" />
-        <span id="drawerVolLabel" style="font-size:11px;min-width:34px;text-align:right;">80%</span>
-      </div>
-    </div>
-
-    <!-- Square Mode: 0% - 200% Boost Volume Bar -->
-    <div class="boost-volume-bar glass-box" id="boostVolumeBar">
-      <span style="color:#00ff66;">0%</span>
-      <input type="range" id="boostVolSlider" class="vol-range" min="0" max="200" value="100" />
-      <span id="boostVolLabel" style="color:#00ff66;min-width:38px;text-align:right;">100%</span>
+    <!-- Volume / Boost Bar -->
+    <div class="ad-u1-vol-bar">
+      <span style="color:#22d3ee;">0%</span>
+      <input type="range" id="boostVolSlider" min="0" max="200" value="100" />
+      <span id="boostVolLabel" style="color:#22d3ee;min-width:38px;text-align:right;">100%</span>
     </div>
 
     <!-- 6 Action Buttons -->
-    <div class="icon-actions">
-      <button type="button" class="circle-act" id="volToggleBtn" title="Volume / Mute">🔊</button>
-      <button type="button" class="circle-act" id="repeatBtn" title="Repeat">🔁</button>
-      <button type="button" class="circle-act" id="shuffleBtn" title="Shuffle">🔀</button>
-      <button type="button" class="circle-act" id="favBtn" title="Favorite">♥</button>
-      <button type="button" class="circle-act" id="offlineSaveBtn" title="Save Offline">⬇</button>
-      <button type="button" class="circle-act" id="share-track-btn" title="Share">⤴</button>
+    <div class="ad-u1-actions">
+      <button type="button" class="ad-u1-icon-btn" id="volToggleBtn" title="Mute / Volume">🔊</button>
+      <button type="button" class="ad-u1-icon-btn" id="repeatBtn" title="Repeat">🔁</button>
+      <button type="button" class="ad-u1-icon-btn" id="shuffleBtn" title="Shuffle">🔀</button>
+      <button type="button" class="ad-u1-icon-btn" id="favBtn" title="Favorite">♥</button>
+      <button type="button" class="ad-u1-icon-btn" id="offlineSaveBtn" title="Download / Offline">⬇</button>
+      <button type="button" class="ad-u1-icon-btn" id="share-track-btn" title="Share">⤴</button>
     </div>
 
-    <!-- Seek Bar -->
-    <div class="seek-line">
+    <!-- Seek Timeline -->
+    <div class="ad-u1-seek-wrap">
       <span id="currTime">0:00</span>
-      <input type="range" id="seekSlider" class="seek-range" min="0" max="100" value="0" />
+      <input type="range" id="seekSlider" min="0" max="100" value="0" />
       <span id="totalTime">0:00</span>
     </div>
 
-    <!-- Transport Controls -->
-    <div class="transport-bar">
-      <button type="button" class="t-pill" id="rew10Btn">-10s</button>
-      <button type="button" class="t-step" id="prevBtn" title="Previous">⏮</button>
-      <button type="button" class="t-play" id="playPauseBtn" title="Play / Pause">▶</button>
-      <button type="button" class="t-step" id="nextBtn" title="Next">⏭</button>
-      <button type="button" class="t-pill" id="fwd10Btn">+10s</button>
+    <!-- Transport Row -->
+    <div class="ad-u1-transport">
+      <button type="button" class="ad-u1-skip" id="rew10Btn">-10s</button>
+      <button type="button" class="ad-u1-step" id="prevBtn" title="Previous">⏮</button>
+      <button type="button" class="ad-u1-play" id="playPauseBtn" title="Play / Pause">▶</button>
+      <button type="button" class="ad-u1-step" id="nextBtn" title="Next">⏭</button>
+      <button type="button" class="ad-u1-skip" id="fwd10Btn">+10s</button>
     </div>
   </div>
 </section>
