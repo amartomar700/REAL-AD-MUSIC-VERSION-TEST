@@ -26,53 +26,6 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.24);
     }
 
-    #playerTab .status-strip {
-      margin-bottom: 8px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 11px;
-    }
-
-    #playerTab .status-left {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    #playerTab .live-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #2ef26b;
-      box-shadow: 0 0 8px #2ef26b;
-    }
-
-    #playerTab .status-playing {
-      color: #49f87c;
-      font-weight: 700;
-    }
-
-    #playerTab .status-right {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      overflow: hidden;
-      color: #dce6ff;
-      flex: 1;
-      justify-content: flex-end;
-    }
-
-    #playerTab .marquee-txt {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
     #playerTab .stage-wrap {
       position: relative;
       display: flex;
@@ -196,13 +149,13 @@
     }
 
     #playerTab .ui-switch-chip {
-      padding: 5px 10px;
+      padding: 6px 12px;
       border-radius: 999px;
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 700;
       color: #00f0ff;
-      background: rgba(0, 240, 255, 0.12);
-      border: 1px solid rgba(0, 240, 255, 0.45);
+      background: rgba(0, 240, 255, 0.14);
+      border: 1px solid rgba(0, 240, 255, 0.5);
       cursor: pointer;
     }
 
@@ -351,18 +304,6 @@
   </style>
 
   <div class="neon-player-root" id="neonPlayerRoot">
-    <!-- Status Bar -->
-    <div class="status-strip glass-box">
-      <div class="status-left">
-        <span class="live-dot"></span>
-        <span class="status-playing" id="playerStatusText">READY</span>
-        <span>• AD Music</span>
-      </div>
-      <div class="status-right">
-        <span class="marquee-txt" id="playerStreamMeta">Live Stream & Local Library</span>
-      </div>
-    </div>
-
     <!-- Middle Stage: Round 360 OR Square Portrait + Right Music/Radio Swap -->
     <div class="stage-wrap">
       <div class="round-stage" id="stageRound">
@@ -381,7 +322,7 @@
           <button type="button" class="mode-btn active" id="seg-music-btn">MUSIC</button>
           <button type="button" class="mode-btn" id="seg-radio-btn">RADIO</button>
         </div>
-        <button type="button" class="ui-switch-chip" id="toggleUiStyleBtn">UI: Round / Square</button>
+        <button type="button" class="ui-switch-chip" id="toggleUiStyleBtn">UI: Round 360°</button>
       </div>
     </div>
 
@@ -433,66 +374,4 @@
       <button type="button" class="t-pill" id="fwd10Btn">+10s</button>
     </div>
   </div>
-
-  <script>
-    (function initDualPlayerUI() {
-      const root = document.getElementById("playerTab");
-      const switchBtn = document.getElementById("toggleUiStyleBtn");
-      const volToggleBtn = document.getElementById("volToggleBtn");
-      const volDrawer = document.getElementById("volumeDrawer");
-      const drawerSlider = document.getElementById("drawerVolSlider");
-      const drawerLabel = document.getElementById("drawerVolLabel");
-      const boostSlider = document.getElementById("boostVolSlider");
-      const boostLabel = document.getElementById("boostVolLabel");
-      const ring = document.getElementById("radialRing");
-
-      if (ring && !ring.dataset.built) {
-        ring.dataset.built = "1";
-        const totalBars = 72;
-        const cx = 110, cy = 110, innerR = 76;
-        for (let i = 0; i < totalBars; i++) {
-          const angle = (i / totalBars) * Math.PI * 2;
-          const barLen = 10 + Math.abs(Math.sin(i * 0.4)) * 10;
-          const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-          line.setAttribute("x1", (cx + Math.cos(angle) * innerR).toFixed(1));
-          line.setAttribute("y1", (cy + Math.sin(angle) * innerR).toFixed(1));
-          line.setAttribute("x2", (cx + Math.cos(angle) * (innerR + barLen)).toFixed(1));
-          line.setAttribute("y2", (cy + Math.sin(angle) * (innerR + barLen)).toFixed(1));
-          line.setAttribute("stroke", i < totalBars / 2 ? "#c429ff" : "#00f0ff");
-          line.setAttribute("stroke-width", "2.4");
-          line.setAttribute("stroke-linecap", "round");
-          ring.appendChild(line);
-        }
-      }
-
-      if (switchBtn && root) {
-        switchBtn.addEventListener("click", () => {
-          const isRound = root.classList.contains("ui-variant-round");
-          root.classList.toggle("ui-variant-round", !isRound);
-          root.classList.toggle("ui-variant-square", isRound);
-          switchBtn.textContent = isRound ? "UI: Square" : "UI: Round";
-        });
-      }
-
-      if (volToggleBtn && volDrawer) {
-        volToggleBtn.addEventListener("click", () => {
-          volDrawer.classList.toggle("open");
-        });
-      }
-
-      if (drawerSlider && drawerLabel) {
-        drawerSlider.addEventListener("input", e => {
-          drawerLabel.textContent = `${e.target.value}%`;
-        });
-      }
-
-      if (boostSlider && boostLabel) {
-        boostSlider.addEventListener("input", e => {
-          const v = Number(e.target.value);
-          boostLabel.textContent = `${v}%`;
-          boostLabel.style.color = v > 100 ? "#ff4766" : "#00ff66";
-        });
-      }
-    })();
-  </script>
 </section>
