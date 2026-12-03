@@ -1,0 +1,82 @@
+<section id="settingsTab" class="tab-view scrollable-view">
+  <!-- Profile Card -->
+  <div class="card">
+    <h3>Profile & Account</h3>
+    <div class="profile-row">
+      <div>
+        <strong id="profName">Guest</strong>
+        <div id="profEmail" class="muted">not signed in</div>
+      </div>
+      <span id="profRoleBadge" class="role-badge">USER</span>
+    </div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button type="button" id="clearOfflineBtn" class="btn-chip">Clear Offline Cache (<span id="offlineCountStat">0</span>)</button>
+      <button type="button" id="signOutBtn" class="btn-danger">Sign Out</button>
+    </div>
+    <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#94a3b8;">
+      <span>App Version</span>
+      <strong id="appVersionBadge" style="color:var(--accent, #14b8a6); letter-spacing:0.5px;">v7.1.2</strong>
+    </div>
+  </div>
+
+  <!-- Playback Preferences -->
+  <div class="card">
+    <h3>Audio Engine</h3>
+    <label class="toggle-line">
+      <span>Preload Next 2 Tracks in RAM</span>
+      <input type="checkbox" id="preloadToggle" checked />
+    </label>
+    <label class="toggle-line">
+      <span>Smart Auto-Skip End Silence (2s)</span>
+      <input type="checkbox" id="silenceSkipToggle" checked />
+    </label>
+    <div class="theme-dots">
+      <span>Accent:</span>
+      <button type="button" class="dot" data-color="#14b8a6" style="background:#14b8a6"></button>
+      <button type="button" class="dot" data-color="#8b5cf6" style="background:#8b5cf6"></button>
+      <button type="button" class="dot" data-color="#f59e0b" style="background:#f59e0b"></button>
+      <button type="button" class="dot" data-color="#ec4899" style="background:#ec4899"></button>
+    </div>
+  </div>
+
+  <!-- Upload Song Card -->
+  <div class="card">
+    <h3>Upload Song (.webm / .mp3)</h3>
+    <input type="text" id="upTitle" placeholder="Song Title *" />
+    <input type="text" id="upArtist" placeholder="Artist Name" />
+    <input type="text" id="upAlbum" placeholder="Album / Folder Name" />
+    <input type="file" id="upFile" accept="audio/*,.webm" />
+    <button type="button" id="uploadSongBtn" class="btn-primary full-w">Upload to AD Music</button>
+    <p id="uploadStatus" class="muted" style="margin-top:6px;"></p>
+  </div>
+
+  <!-- ADMIN CONSOLE (VISIBLE ONLY FOR ADMIN ROLE) -->
+  <div id="adminSection" class="card admin-card hidden">
+    <div class="admin-head">
+      <h3>Admin Control Panel</h3>
+      <button type="button" id="syncDriveBtn" class="btn-primary">Sync Drive (.webm/.webp)</button>
+    </div>
+    <p id="syncStatusMsg" class="muted"></p>
+
+    <!-- Pending Song Approvals -->
+    <h4>Pending Approvals (<span id="pendingCount">0</span>)</h4>
+    <div id="adminPendingList" class="admin-sublist"></div>
+
+    <!-- Access Code Generator -->
+    <h4>Generate Access Code</h4>
+    <div class="inline-form">
+      <input type="text" id="newCodeInput" placeholder="Custom Code (blank = auto)" />
+      <input type="email" id="newCodeEmail" placeholder="User Email (optional)" />
+      <select id="newCodeRole">
+        <option value="USER">USER</option>
+        <option value="ADMIN">ADMIN</option>
+      </select>
+      <button type="button" id="genCodeBtn" class="btn-primary">Generate</button>
+    </div>
+    <div id="adminCodesList" class="admin-sublist"></div>
+
+    <!-- Registered Users -->
+    <h4>Registered Users</h4>
+    <div id="adminUsersList" class="admin-sublist"></div>
+  </div>
+</section>
