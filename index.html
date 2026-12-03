@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,18 +8,22 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%2314b8a6'/><text x='50' y='64' font-size='44' font-weight='bold' text-anchor='middle' fill='%230b1315' font-family='sans-serif'>AD</text></svg>" />
   <link rel="stylesheet" href="style.css" />
+
   <style>
-    /* Hide top duplicate WAITING / Syncing Server / Hindi • All strip so player sits right below tabs */
-    .app-shell > .status-bar,
-    .app-shell > .sync-bar,
-    .app-shell > .sync-pill,
-    .app-shell > .top-status,
-    .app-shell > [class*="sync"],
-    .app-shell > [id*="sync"],
+    /* REMOVE TOP SYNC / WAITING / LANGUAGE BAR */
+
     #syncBanner,
     #serverSyncBar,
-    #topSyncBar {
+    #topSyncBar,
+    .sync-banner,
+    .server-sync-bar,
+    .top-status-bar,
+    .status-bar,
+    .sync-bar,
+    .sync-pill,
+    .top-status {
       display: none !important;
+      visibility: hidden !important;
       height: 0 !important;
       min-height: 0 !important;
       margin: 0 !important;
@@ -28,190 +33,481 @@
     }
   </style>
 </head>
+
 <body>
+
   <!-- AUTH SCREEN -->
   <div id="authScreen" class="auth-overlay hidden">
     <div class="auth-card">
+
       <img
         src="radio-thumbs/logo.png"
         onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='logo.png';}else{this.style.display='none';}"
         class="auth-logo"
         alt="AD"
       />
+
       <h2>AD Music</h2>
-      <p class="muted">Sign in with your registered email or Access Code</p>
-      <input type="email" id="authEmail" placeholder="Email Address" required />
-      <input type="text" id="authName" placeholder="Full Name (Required for new users)" />
-      <input type="password" id="authCode" placeholder="Enter Access Code" />
-      <button type="button" id="authSubmitBtn" class="btn-primary full-w">Continue</button>
+
+      <p class="muted">
+        Sign in with your registered email or Access Code
+      </p>
+
+      <input type="email" id="authEmail"
+        placeholder="Email Address" required />
+
+      <input type="text" id="authName"
+        placeholder="Full Name (Required for new users)" />
+
+      <input type="password" id="authCode"
+        placeholder="Enter Access Code" />
+
+      <button type="button" id="authSubmitBtn"
+        class="btn-primary full-w">
+        Continue
+      </button>
+
       <p id="authError" class="error-text"></p>
+
     </div>
   </div>
 
+
   <!-- MAIN APP SHELL -->
   <div id="appShell" class="app-shell">
-    <!-- CLEAN 5-TAB TOP HEADER -->
+
+    <!-- TOP NAVIGATION -->
     <header class="top-nav">
-      <button type="button" class="nav-tab active" data-tab="playerTab">Player</button>
-      <button type="button" class="nav-tab" data-tab="tracksTab">Tracks</button>
-      <button type="button" class="nav-tab" data-tab="eqTab">EQ</button>
-      <button type="button" class="nav-tab" data-tab="settingsTab">Settings</button>
-      <button type="button" class="nav-tab" data-tab="radioTab">Radio</button>
+
+      <button type="button"
+        class="nav-tab active"
+        data-tab="playerTab">
+        Player
+      </button>
+
+      <button type="button"
+        class="nav-tab"
+        data-tab="tracksTab">
+        Tracks
+      </button>
+
+      <button type="button"
+        class="nav-tab"
+        data-tab="eqTab">
+        EQ
+      </button>
+
+      <button type="button"
+        class="nav-tab"
+        data-tab="settingsTab">
+        Settings
+      </button>
+
+      <button type="button"
+        class="nav-tab"
+        data-tab="radioTab">
+        Radio
+      </button>
+
     </header>
 
-    <!-- DYNAMIC PARTIALS CONTAINER -->
+
+    <!-- DYNAMIC PARTIALS -->
     <div id="partialsMount"></div>
+
   </div>
 
   <div id="toast" class="toast hidden"></div>
 
+
   <script>
+
+    /* =====================================
+       REMOVE TOP SYNC INFORMATION BAR
+    ===================================== */
+
     function hideTopSyncBanner() {
+
       const shell = document.getElementById("appShell");
+
       if (!shell) return;
-      Array.from(shell.children).forEach(child => {
-        if (child.tagName === "HEADER" || child.id === "partialsMount") return;
-        const txt = (child.textContent || "").toLowerCase();
+
+      const elements = Array.from(
+        shell.querySelectorAll("*")
+      ).filter(el => {
+
+        // Protect navigation and main mount
         if (
-          txt.includes("syncing server") ||
-          (txt.includes("waiting") && (txt.includes("hindi") || txt.includes("all"))) ||
-          child.matches('[class*="sync"], [id*="sync"], .status-bar')
+          el.matches(".top-nav, .top-nav *, #partialsMount")
         ) {
-          child.remove();
+          return false;
         }
+
+        const text = (
+          el.innerText ||
+          el.textContent ||
+          ""
+        )
+        .replace(/\s+/g, " ")
+        .toLowerCase()
+        .trim();
+
+        const hasWaitingStatus =
+          text.includes("syncing server") ||
+          text.includes("waiting");
+
+        const hasLanguageInfo =
+          text.includes("hindi") &&
+          (
+            text.includes("8d") ||
+            text.includes("chill") ||
+            text.includes("bhakti") ||
+            text.includes("/") ||
+            text.includes("all")
+          );
+
+        return hasWaitingStatus && hasLanguageInfo;
+
       });
+
+      // Remove the smallest matching banner wrappers
+      const targets = elements.filter(el =>
+        !elements.some(other =>
+          other !== el && el.contains(other)
+        )
+      );
+
+      targets.forEach(el => el.remove());
+
+      // Remove known standalone banner elements
+      shell.querySelectorAll(
+        "#syncBanner, #serverSyncBar, #topSyncBar, .sync-banner, .server-sync-bar, .top-status-bar"
+      ).forEach(el => el.remove());
+
     }
 
+
+    /* =====================================
+       TRACKS RENDER
+    ===================================== */
+
     function triggerTracksRender() {
+
       const fns = [
         window.renderTracks,
         window.renderTrackList,
         window.renderLibrary,
         window.refreshTracksUI
       ];
+
       for (const fn of fns) {
+
         if (typeof fn === "function") {
+
           try {
             fn();
           } catch (_) {}
+
         }
+
       }
+
     }
 
+
+    /* =====================================
+       PLAYER CONTROLS
+    ===================================== */
+
     function bindDelegatedPlayerControls() {
-      if (document.body.dataset.adFullBridgeBound === "1") return;
+
+      if (
+        document.body.dataset.adFullBridgeBound === "1"
+      ) return;
+
       document.body.dataset.adFullBridgeBound = "1";
 
+
       window.addEventListener("unhandledrejection", event => {
+
         const reason = event && event.reason;
+
         if (
           reason &&
-          (reason.name === "AbortError" ||
-            String(reason.message || "").includes("play() request was interrupted"))
+          (
+            reason.name === "AbortError" ||
+            String(reason.message || "").includes(
+              "play() request was interrupted"
+            )
+          )
         ) {
           event.preventDefault();
         }
+
       });
 
+
+      /* BUTTON GLOW EFFECT */
+
       function pulseButtonGlow(btn) {
+
         if (!btn) return;
+
         btn.classList.remove("press-glow");
+
         void btn.offsetWidth;
+
         btn.classList.add("press-glow");
+
         clearTimeout(btn._glowTimer);
-        btn._glowTimer = setTimeout(() => btn.classList.remove("press-glow"), 280);
+
+        btn._glowTimer = setTimeout(
+          () => btn.classList.remove("press-glow"),
+          280
+        );
+
       }
 
+
+      /* CLICK CONTROLS */
+
       document.addEventListener("click", e => {
+
         const actionTarget = e.target.closest(
           "button, .ad-u1-icon-btn, .ad-u1-mode-btn, .ad-u1-skip, .ad-u1-step, .ad-u1-play"
         );
-        if (actionTarget) pulseButtonGlow(actionTarget);
+
+        if (actionTarget) {
+          pulseButtonGlow(actionTarget);
+        }
+
+
+        /* MUSIC MODE */
 
         const musicBtn = e.target.closest("#seg-music-btn");
+
         if (musicBtn) {
-          document.querySelectorAll("#seg-music-btn").forEach(b => b.classList.add("active"));
-          document.querySelectorAll("#seg-radio-btn").forEach(b => b.classList.remove("active"));
-          if (typeof window.setPlayerMode === "function") window.setPlayerMode("music");
+
+          document.querySelectorAll("#seg-music-btn")
+            .forEach(b => b.classList.add("active"));
+
+          document.querySelectorAll("#seg-radio-btn")
+            .forEach(b => b.classList.remove("active"));
+
+          if (typeof window.setPlayerMode === "function") {
+            window.setPlayerMode("music");
+          }
+
           return;
         }
+
+
+        /* RADIO MODE */
 
         const radioBtn = e.target.closest("#seg-radio-btn");
+
         if (radioBtn) {
-          document.querySelectorAll("#seg-radio-btn").forEach(b => b.classList.add("active"));
-          document.querySelectorAll("#seg-music-btn").forEach(b => b.classList.remove("active"));
+
+          document.querySelectorAll("#seg-radio-btn")
+            .forEach(b => b.classList.add("active"));
+
+          document.querySelectorAll("#seg-music-btn")
+            .forEach(b => b.classList.remove("active"));
+
           if (typeof window.setPlayerMode === "function") {
+
             window.setPlayerMode("radio");
+
           } else {
-            document.querySelector('.top-nav .nav-tab[data-tab="radioTab"]')?.click();
+
+            document.querySelector(
+              '.top-nav .nav-tab[data-tab="radioTab"]'
+            )?.click();
+
           }
+
           return;
         }
 
-        const clearSearchBtn = e.target.closest("#clearTrackSearchBtn");
+
+        /* CLEAR TRACK SEARCH */
+
+        const clearSearchBtn = e.target.closest(
+          "#clearTrackSearchBtn"
+        );
+
         if (clearSearchBtn) {
-          const inp = document.getElementById("trackSearchInput");
+
+          const inp = document.getElementById(
+            "trackSearchInput"
+          );
+
           if (inp) {
+
             inp.value = "";
-            inp.dispatchEvent(new Event("input", { bubbles: true }));
+
+            inp.dispatchEvent(
+              new Event("input", { bubbles: true })
+            );
+
           }
+
           triggerTracksRender();
+
           return;
         }
+
+
+        /* PLAY / PAUSE */
 
         const playBtn = e.target.closest("#playPauseBtn");
+
         if (playBtn) {
+
           const audio = document.querySelector("audio");
-          if (typeof window.togglePlayPause === "function") {
+
+          if (
+            typeof window.togglePlayPause === "function"
+          ) {
+
             window.togglePlayPause();
+
           } else if (audio && audio.src) {
-            if (audio.paused) audio.play().catch(() => {});
-            else audio.pause();
+
+            if (audio.paused) {
+              audio.play().catch(() => {});
+            } else {
+              audio.pause();
+            }
+
           }
+
           return;
         }
 
-        if (e.target.closest("#prevBtn") && typeof window.playPrevTrack === "function") {
+
+        /* PREVIOUS / NEXT */
+
+        if (
+          e.target.closest("#prevBtn") &&
+          typeof window.playPrevTrack === "function"
+        ) {
+
           window.playPrevTrack();
-        } else if (e.target.closest("#nextBtn") && typeof window.playNextTrack === "function") {
+
+        } else if (
+          e.target.closest("#nextBtn") &&
+          typeof window.playNextTrack === "function"
+        ) {
+
           window.playNextTrack();
-        } else if (e.target.closest("#rew10Btn")) {
+
+        } else if (
+          e.target.closest("#rew10Btn")
+        ) {
+
           const audio = document.querySelector("audio");
-          if (audio) audio.currentTime = Math.max(0, audio.currentTime - 10);
-        } else if (e.target.closest("#fwd10Btn")) {
+
+          if (audio) {
+            audio.currentTime = Math.max(
+              0,
+              audio.currentTime - 10
+            );
+          }
+
+        } else if (
+          e.target.closest("#fwd10Btn")
+        ) {
+
           const audio = document.querySelector("audio");
-          if (audio) audio.currentTime = Math.min(audio.duration || Infinity, audio.currentTime + 10);
+
+          if (audio) {
+            audio.currentTime = Math.min(
+              audio.duration || Infinity,
+              audio.currentTime + 10
+            );
+          }
+
         }
+
       });
+
+
+      /* VOLUME AND SEARCH INPUT */
 
       document.addEventListener("input", e => {
+
         if (e.target?.id === "boostVolSlider") {
+
           const val = Number(e.target.value);
-          const lbl = document.getElementById("boostVolLabel");
+
+          const lbl = document.getElementById(
+            "boostVolLabel"
+          );
+
           if (lbl) {
+
             lbl.textContent = `${val}%`;
-            lbl.style.color = val > 100 ? "#ff4766" : "#22d3ee";
+
+            lbl.style.color =
+              val > 100 ? "#ff4766" : "#22d3ee";
+
           }
+
           const audio = document.querySelector("audio");
-          if (audio) audio.volume = Math.min(1, Math.max(0, val / 100));
-          if (window.gainNode) window.gainNode.gain.value = val / 100;
-        } else if (e.target?.id === "trackSearchInput") {
+
+          if (audio) {
+            audio.volume = Math.min(
+              1,
+              Math.max(0, val / 100)
+            );
+          }
+
+          if (window.gainNode) {
+            window.gainNode.gain.value = val / 100;
+          }
+
+        } else if (
+          e.target?.id === "trackSearchInput"
+        ) {
+
           triggerTracksRender();
+
         }
+
       });
+
     }
 
+
+    /* =====================================
+       MODULAR APP BOOT
+    ===================================== */
+
     (async function bootModularAdMusic() {
-      const mount = document.getElementById("partialsMount");
+
+      const mount = document.getElementById(
+        "partialsMount"
+      );
+
+
+      /* HTML PARTIAL FILES */
+
       const partFiles = [
+
         "./partials/player.html",
         "./partials/tracks.html",
         "./partials/eq.html",
         "./partials/settings.html",
         "./partials/radio.html"
+
       ];
 
+
+      /* JAVASCRIPT MODULE FILES */
+
       const moduleFiles = [
+
         "./app.js",
         "./offline-db.js",
         "./radio-engine.js",
@@ -219,79 +515,222 @@
         "./drive-voice.js",
         "./admin-settings.js",
         "./visualizer.js"
+
       ];
 
+
+      /* SEQUENTIAL SCRIPT LOADER */
+
       function loadScriptSequential(src) {
+
         return new Promise((resolve, reject) => {
+
           const s = document.createElement("script");
+
           s.src = src;
+
           s.async = false;
+
           s.onload = resolve;
-          s.onerror = () => reject(new Error("Failed to load script: " + src));
+
+          s.onerror = () => reject(
+            new Error("Failed to load script: " + src)
+          );
+
           document.body.appendChild(s);
+
         });
+
       }
 
+
       try {
+
+        /* LOAD ALL PARTIALS */
+
         const htmlChunks = await Promise.all(
+
           partFiles.map(async url => {
-            const res = await fetch(url, { cache: "no-cache" });
-            if (!res.ok) throw new Error("Failed to load partial: " + url);
+
+            const res = await fetch(url, {
+              cache: "no-cache"
+            });
+
+            if (!res.ok) {
+              throw new Error(
+                "Failed to load partial: " + url
+              );
+            }
+
             return res.text();
+
           })
+
         );
+
 
         if (mount) {
           mount.innerHTML = htmlChunks.join("\n");
         }
 
+
+        /* BIND PLAYER CONTROLS */
+
         bindDelegatedPlayerControls();
 
+
+        /* LOAD JAVASCRIPT MODULES */
+
         for (const modSrc of moduleFiles) {
+
           await loadScriptSequential(modSrc);
+
         }
+
+
+        /* REMOVE SYNC BANNER */
 
         hideTopSyncBanner();
-        const shellEl = document.getElementById("appShell");
+
+
+        /* WATCH DYNAMICALLY ADDED ELEMENTS */
+
+        const shellEl = document.getElementById(
+          "appShell"
+        );
+
         if (shellEl) {
-          new MutationObserver(hideTopSyncBanner).observe(shellEl, { childList: true });
+
+          new MutationObserver(() => {
+
+            hideTopSyncBanner();
+
+          }).observe(shellEl, {
+
+            childList: true,
+            subtree: true
+
+          });
+
         }
 
-        document.querySelectorAll(".top-nav .nav-tab[data-tab]").forEach(btn => {
-          if (btn.dataset.modularBound === "1") return;
+
+        /* =================================
+           TAB NAVIGATION
+        ================================= */
+
+        document.querySelectorAll(
+          ".top-nav .nav-tab[data-tab]"
+        ).forEach(btn => {
+
+          if (btn.dataset.modularBound === "1") {
+            return;
+          }
+
           btn.dataset.modularBound = "1";
+
+
           btn.addEventListener("click", () => {
+
             const targetId = btn.dataset.tab;
+
             if (!targetId) return;
 
-            document.querySelectorAll(".top-nav .nav-tab").forEach(t => t.classList.remove("active"));
+
+            document.querySelectorAll(
+              ".top-nav .nav-tab"
+            ).forEach(t =>
+              t.classList.remove("active")
+            );
+
+
             btn.classList.add("active");
 
-            document.querySelectorAll("#partialsMount .tab-view").forEach(view => {
-              view.classList.toggle("active", view.id === targetId);
+
+            document.querySelectorAll(
+              "#partialsMount .tab-view"
+            ).forEach(view => {
+
+              view.classList.toggle(
+                "active",
+                view.id === targetId
+              );
+
             });
 
+
+            /* TRACKS TAB */
+
             if (targetId === "tracksTab") {
+
               triggerTracksRender();
-            } else if (targetId === "radioTab" && typeof window.renderRadioList === "function") {
-              window.renderRadioList();
+
             }
+
+
+            /* RADIO TAB */
+
+            else if (
+              targetId === "radioTab" &&
+              typeof window.renderRadioList === "function"
+            ) {
+
+              window.renderRadioList();
+
+            }
+
           });
+
         });
 
-        document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true, cancelable: true }));
+
+        /* DOM READY */
+
+        document.dispatchEvent(
+          new Event("DOMContentLoaded", {
+            bubbles: true,
+            cancelable: true
+          })
+        );
+
+
+        /* FINAL CLEANUP */
+
         hideTopSyncBanner();
+
+
         setTimeout(() => {
+
           hideTopSyncBanner();
+
           triggerTracksRender();
+
         }, 120);
+
+
       } catch (err) {
+
         console.error("Partial boot error:", err);
+
         if (mount) {
-          mount.innerHTML = `<div class="card"><p class="error-text">UI parts load karne mein dikkat aayi: ${err.message}. Kripya page refresh karein.</p></div>`;
+
+          mount.innerHTML = `
+            <div class="card">
+              <p class="error-text">
+                UI parts load karne mein dikkat aayi:
+                ${err.message}.
+                Kripya page refresh karein.
+              </p>
+            </div>
+          `;
+
         }
+
       }
+
     })();
+
   </script>
+
 </body>
 </html>
