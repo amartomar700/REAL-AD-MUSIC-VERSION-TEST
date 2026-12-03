@@ -1,115 +1,498 @@
-<main id="playerTab" class="tab-view active player-view">
-  <div class="ad-mode-switch-bar">
-    <span class="ad-mode-lbl active" id="modeLblMusic">MUSIC</span>
-    <label class="ad-reactor-switch" title="Left: Music Player | Right: Live FM Radio">
-      <input type="checkbox" id="modeReactorToggle" class="ad-reactor-input" />
-      <div class="ad-reactor-casing">
-        <div class="ad-reactor-track">
-          <div class="ad-plasma-beam"></div>
-        </div>
-        <div class="ad-reactor-slider">
-          <div class="ad-slider-vents"></div>
-          <div class="ad-reactor-core">
-            <div class="ad-core-inner"></div>
-          </div>
+<section id="playerTab" class="tab-view player-view active ui-variant-round">
+  <style>
+    #playerTab.neon-player-root {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      padding: 6px 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background:
+        radial-gradient(circle at 18% 28%, rgba(0, 240, 255, 0.2), transparent 44%),
+        radial-gradient(circle at 86% 24%, rgba(196, 41, 255, 0.24), transparent 46%),
+        radial-gradient(circle at 50% 82%, rgba(41, 121, 255, 0.22), transparent 55%),
+        linear-gradient(180deg, #040715 0%, #091030 52%, #040612 100%);
+      color: #ffffff;
+    }
+
+    #playerTab .glass-box {
+      background: rgba(18, 26, 64, 0.48);
+      border: 1px solid rgba(145, 200, 255, 0.28);
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.24);
+    }
+
+    #playerTab .status-strip {
+      margin-bottom: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+    }
+
+    #playerTab .status-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    #playerTab .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2ef26b;
+      box-shadow: 0 0 8px #2ef26b;
+    }
+
+    #playerTab .status-playing {
+      color: #49f87c;
+      font-weight: 700;
+    }
+
+    #playerTab .status-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+      color: #dce6ff;
+      flex: 1;
+      justify-content: flex-end;
+    }
+
+    #playerTab .marquee-txt {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #playerTab .stage-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 4px 0 8px;
+      min-height: 210px;
+    }
+
+    /* Mode 1: Round 360 Visualizer */
+    #playerTab .round-stage {
+      position: relative;
+      width: 210px;
+      height: 210px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #playerTab .radial-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.45));
+      animation: adSpin360 22s linear infinite;
+    }
+
+    #playerTab.paused-state .radial-svg {
+      animation-play-state: paused;
+    }
+
+    #playerTab .round-disc {
+      position: relative;
+      width: 146px;
+      height: 146px;
+      border-radius: 50%;
+      padding: 4px;
+      background: linear-gradient(135deg, #00f0ff, #c429ff, #ff2a85);
+      box-shadow: 0 0 24px rgba(0, 240, 255, 0.5), 0 0 38px rgba(196, 41, 255, 0.45);
+    }
+
+    #playerTab .round-disc img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #070b20;
+      display: block;
+    }
+
+    /* Mode 2: Square Portrait Thumbnail */
+    #playerTab .square-stage {
+      position: relative;
+      width: 196px;
+      height: 224px;
+      flex-shrink: 0;
+      border-radius: 18px;
+      padding: 4px;
+      background: linear-gradient(135deg, #00f0ff, #b829ff, #ff2a85);
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.35), 0 0 28px rgba(184, 41, 255, 0.35);
+    }
+
+    #playerTab .square-stage img {
+      width: 100%;
+      height: 100%;
+      border-radius: 14px;
+      object-fit: cover;
+      display: block;
+    }
+
+    #playerTab.ui-variant-round .square-stage,
+    #playerTab.ui-variant-round .boost-volume-bar {
+      display: none;
+    }
+
+    #playerTab.ui-variant-square .round-stage,
+    #playerTab.ui-variant-square .drawer-volume-bar {
+      display: none;
+    }
+
+    #playerTab .right-swap-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 2;
+    }
+
+    #playerTab .mode-stack {
+      width: 100%;
+      max-width: 128px;
+      padding: 5px;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    #playerTab .mode-btn {
+      width: 100%;
+      padding: 10px 8px;
+      border-radius: 16px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #a6b7db;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+
+    #playerTab .mode-btn.active {
+      color: #ffffff;
+      background: linear-gradient(135deg, #1b76ff 0%, #b517ff 100%);
+      border-color: rgba(255, 255, 255, 0.55);
+      box-shadow: 0 0 16px rgba(181, 23, 255, 0.65);
+    }
+
+    #playerTab .ui-switch-chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #00f0ff;
+      background: rgba(0, 240, 255, 0.12);
+      border: 1px solid rgba(0, 240, 255, 0.45);
+      cursor: pointer;
+    }
+
+    #playerTab .title-card {
+      padding: 10px 12px;
+      border-radius: 16px;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    #playerTab .track-title {
+      font-size: 15px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #playerTab .track-sub {
+      margin-top: 3px;
+      font-size: 11px;
+      color: #c2d0f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #playerTab .drawer-volume-bar {
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      border-radius: 14px;
+      margin-bottom: 0;
+      padding: 0 12px;
+      transition: all 0.25s ease;
+    }
+
+    #playerTab .drawer-volume-bar.open {
+      max-height: 52px;
+      opacity: 1;
+      margin-bottom: 8px;
+      padding: 8px 12px;
+    }
+
+    #playerTab .boost-volume-bar {
+      padding: 8px 12px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    #playerTab .vol-range {
+      flex: 1;
+      accent-color: #00f0ff;
+      cursor: pointer;
+    }
+
+    #playerTab .icon-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    #playerTab .circle-act {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(18, 27, 66, 0.65);
+      border: 1px solid rgba(145, 200, 255, 0.28);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    #playerTab .seek-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 11px;
+    }
+
+    #playerTab .seek-range {
+      flex: 1;
+      accent-color: #00f0ff;
+      cursor: pointer;
+    }
+
+    #playerTab .transport-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    #playerTab .t-pill {
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(18, 27, 68, 0.7);
+      border: 1px solid rgba(135, 190, 255, 0.32);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #playerTab .t-step {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(18, 27, 68, 0.7);
+      border: 1px solid rgba(135, 190, 255, 0.32);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    #playerTab .t-play {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      border: 2px solid #00f0ff;
+      background: radial-gradient(circle at 30% 30%, #2979ff, #15256b);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(0, 240, 255, 0.65);
+    }
+
+    @keyframes adSpin360 {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+  </style>
+
+  <div class="neon-player-root" id="neonPlayerRoot">
+    <!-- Status Bar -->
+    <div class="status-strip glass-box">
+      <div class="status-left">
+        <span class="live-dot"></span>
+        <span class="status-playing" id="playerStatusText">READY</span>
+        <span>• AD Music</span>
+      </div>
+      <div class="status-right">
+        <span class="marquee-txt" id="playerStreamMeta">Live Stream & Local Library</span>
+      </div>
+    </div>
+
+    <!-- Middle Stage: Round 360 OR Square Portrait + Right Music/Radio Swap -->
+    <div class="stage-wrap">
+      <div class="round-stage" id="stageRound">
+        <svg class="radial-svg" id="radialRing" viewBox="0 0 220 220"></svg>
+        <div class="round-disc">
+          <img id="coverImg" src="logo.png" alt="Album Art" onerror="this.style.display='none'" />
         </div>
       </div>
-    </label>
-    <span class="ad-mode-lbl" id="modeLblRadio">RADIO</span>
-  </div>
 
-  <!-- Center Cover Art -->
-  <div class="cover-stage">
-    <div id="coverBox" class="cover-box">
-      <img id="playerCoverImg" src="" alt="Cover" />
-      <div id="playerCoverFallback" class="cover-fallback">AD</div>
+      <div class="square-stage" id="stageSquare">
+        <img id="squareCoverImg" src="logo.png" alt="Album Art" onerror="this.style.display='none'" />
+      </div>
+
+      <div class="right-swap-box">
+        <div class="mode-stack glass-box">
+          <button type="button" class="mode-btn active" id="seg-music-btn">MUSIC</button>
+          <button type="button" class="mode-btn" id="seg-radio-btn">RADIO</button>
+        </div>
+        <button type="button" class="ui-switch-chip" id="toggleUiStyleBtn">UI: Round / Square</button>
+      </div>
     </div>
-  </div>
 
-  <!-- Song Title & Artist -->
-  <div class="track-meta">
-    <h1 id="playerTitle" class="song-title">Select a Track</h1>
-    <p id="playerArtist" class="song-artist">AD Music Library</p>
-  </div>
-
-  <!-- Utility Action Row: Crisp SVG Icons -->
-  <div class="utility-row">
-    <button type="button" id="volToggleBtn" class="icon-btn" title="Volume & Boost">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-      </svg>
-    </button>
-
-    <span id="radioInlineStatus" class="radio-inline-status hidden"></span>
-
-    <button type="button" id="loopBtn" class="icon-btn" title="Repeat">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="17 1 21 5 17 9"></polyline>
-        <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
-        <polyline points="7 23 3 19 7 15"></polyline>
-        <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
-      </svg>
-    </button>
-
-    <button type="button" id="shuffleBtn" class="icon-btn" title="Shuffle">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="16 3 21 3 21 8"></polyline>
-        <line x1="4" y1="20" x2="21" y2="3"></line>
-        <polyline points="21 16 21 21 16 21"></polyline>
-        <line x1="15" y1="15" x2="21" y2="21"></line>
-        <line x1="4" y1="4" x2="9" y2="9"></line>
-      </svg>
-    </button>
-
-    <button type="button" id="favBtn" class="icon-btn" title="Favorite">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-      </svg>
-    </button>
-
-    <button type="button" id="offlineBtn" class="icon-btn" title="Save Offline">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-        <polyline points="7 10 12 15 17 10"></polyline>
-        <line x1="12" y1="15" x2="12" y2="3"></line>
-      </svg>
-    </button>
-  </div>
-
-  <!-- Pop-up Volume (0-100%) + Auto-Unlocking Boost (100-200%) -->
-  <div id="volumeDrawer" class="volume-drawer hidden">
-    <div class="vol-line">
-      <span>Vol</span>
-      <input type="range" id="volSlider" min="0" max="100" value="25" />
-      <span id="volVal">25%</span>
+    <!-- Track Title -->
+    <div class="title-card glass-box">
+      <div class="track-title" id="trackTitle">Select a Track or Radio Station</div>
+      <div class="track-sub" id="trackArtist">AD Music PWA</div>
     </div>
-    <div id="boostLine" class="vol-line boost-line">
-      <span class="boost-tag">⚡ Boost</span>
-      <input type="range" id="boostSlider" min="100" max="200" value="100" />
-      <span id="boostVal">100%</span>
-    </div>
-  </div>
 
-  <!-- Timeline Seek Bar -->
-  <div class="seek-area">
-    <div class="time-labels">
-      <span id="currentTime">0:00</span>
+    <!-- Round Mode: Collapsible Volume Drawer -->
+    <div class="drawer-volume-bar glass-box" id="volumeDrawer">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" id="drawerMuteBtn" class="circle-act" style="width:30px;height:30px;">🔇</button>
+        <input type="range" id="drawerVolSlider" class="vol-range" min="0" max="100" value="80" />
+        <span id="drawerVolLabel" style="font-size:11px;min-width:34px;text-align:right;">80%</span>
+      </div>
+    </div>
+
+    <!-- Square Mode: 0% - 200% Boost Volume Bar -->
+    <div class="boost-volume-bar glass-box" id="boostVolumeBar">
+      <span style="color:#00ff66;">0%</span>
+      <input type="range" id="boostVolSlider" class="vol-range" min="0" max="200" value="100" />
+      <span id="boostVolLabel" style="color:#00ff66;min-width:38px;text-align:right;">100%</span>
+    </div>
+
+    <!-- 6 Action Buttons -->
+    <div class="icon-actions">
+      <button type="button" class="circle-act" id="volToggleBtn" title="Volume / Mute">🔊</button>
+      <button type="button" class="circle-act" id="repeatBtn" title="Repeat">🔁</button>
+      <button type="button" class="circle-act" id="shuffleBtn" title="Shuffle">🔀</button>
+      <button type="button" class="circle-act" id="favBtn" title="Favorite">♥</button>
+      <button type="button" class="circle-act" id="offlineSaveBtn" title="Save Offline">⬇</button>
+      <button type="button" class="circle-act" id="share-track-btn" title="Share">⤴</button>
+    </div>
+
+    <!-- Seek Bar -->
+    <div class="seek-line">
+      <span id="currTime">0:00</span>
+      <input type="range" id="seekSlider" class="seek-range" min="0" max="100" value="0" />
       <span id="totalTime">0:00</span>
     </div>
-    <input type="range" id="seekSlider" min="0" max="100" value="0" step="0.1" />
+
+    <!-- Transport Controls -->
+    <div class="transport-bar">
+      <button type="button" class="t-pill" id="rew10Btn">-10s</button>
+      <button type="button" class="t-step" id="prevBtn" title="Previous">⏮</button>
+      <button type="button" class="t-play" id="playPauseBtn" title="Play / Pause">▶</button>
+      <button type="button" class="t-step" id="nextBtn" title="Next">⏭</button>
+      <button type="button" class="t-pill" id="fwd10Btn">+10s</button>
+    </div>
   </div>
 
-  <!-- Primary Transport Controls (-10s, Prev, Rotating Glowing logo.png, Next, +10s) -->
-  <div class="transport-row">
-    <button type="button" id="rew10Btn" class="skip-btn" title="-10 Seconds">-10s</button>
-    <button type="button" id="prevBtn" class="ctrl-btn" title="Previous">⏮</button>
-    <button type="button" id="playPauseBtn" class="logo-play-btn" title="Play / Pause">
-      <img src="logo.png" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" alt="Play" />
-      <span class="logo-text-fallback" style="display:none;">AD</span>
-    </button>
-    <button type="button" id="nextBtn" class="ctrl-btn" title="Next">⏭</button>
-    <button type="button" id="fwd10Btn" class="skip-btn" title="+10 Seconds">+10s</button>
-  </div>
-</main>
+  <script>
+    (function initDualPlayerUI() {
+      const root = document.getElementById("playerTab");
+      const switchBtn = document.getElementById("toggleUiStyleBtn");
+      const volToggleBtn = document.getElementById("volToggleBtn");
+      const volDrawer = document.getElementById("volumeDrawer");
+      const drawerSlider = document.getElementById("drawerVolSlider");
+      const drawerLabel = document.getElementById("drawerVolLabel");
+      const boostSlider = document.getElementById("boostVolSlider");
+      const boostLabel = document.getElementById("boostVolLabel");
+      const ring = document.getElementById("radialRing");
+
+      if (ring && !ring.dataset.built) {
+        ring.dataset.built = "1";
+        const totalBars = 72;
+        const cx = 110, cy = 110, innerR = 76;
+        for (let i = 0; i < totalBars; i++) {
+          const angle = (i / totalBars) * Math.PI * 2;
+          const barLen = 10 + Math.abs(Math.sin(i * 0.4)) * 10;
+          const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          line.setAttribute("x1", (cx + Math.cos(angle) * innerR).toFixed(1));
+          line.setAttribute("y1", (cy + Math.sin(angle) * innerR).toFixed(1));
+          line.setAttribute("x2", (cx + Math.cos(angle) * (innerR + barLen)).toFixed(1));
+          line.setAttribute("y2", (cy + Math.sin(angle) * (innerR + barLen)).toFixed(1));
+          line.setAttribute("stroke", i < totalBars / 2 ? "#c429ff" : "#00f0ff");
+          line.setAttribute("stroke-width", "2.4");
+          line.setAttribute("stroke-linecap", "round");
+          ring.appendChild(line);
+        }
+      }
+
+      if (switchBtn && root) {
+        switchBtn.addEventListener("click", () => {
+          const isRound = root.classList.contains("ui-variant-round");
+          root.classList.toggle("ui-variant-round", !isRound);
+          root.classList.toggle("ui-variant-square", isRound);
+          switchBtn.textContent = isRound ? "UI: Square" : "UI: Round";
+        });
+      }
+
+      if (volToggleBtn && volDrawer) {
+        volToggleBtn.addEventListener("click", () => {
+          volDrawer.classList.toggle("open");
+        });
+      }
+
+      if (drawerSlider && drawerLabel) {
+        drawerSlider.addEventListener("input", e => {
+          drawerLabel.textContent = `${e.target.value}%`;
+        });
+      }
+
+      if (boostSlider && boostLabel) {
+        boostSlider.addEventListener("input", e => {
+          const v = Number(e.target.value);
+          boostLabel.textContent = `${v}%`;
+          boostLabel.style.color = v > 100 ? "#ff4766" : "#00ff66";
+        });
+      }
+    })();
+  </script>
+</section>
