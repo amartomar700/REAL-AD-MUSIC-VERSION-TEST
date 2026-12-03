@@ -1,38 +1,45 @@
-const CACHE_NAME = "admusic-pwa-v11.0.4";
-const OFFLINE_AUDIO_CACHE = "admusic-offline-v1";
+const CACHE_NAME = "ad-music-v11.0.5";
 
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./app.js",
-  "./drive-pro.js",
+  "./style.css",
+  "./manifest.json",
   "./logo.png",
-  "./neon-dancer.png"
+  "./download.png",
+  "./partials/player.html",
+  "./partials/tracks.html",
+  "./partials/eq.html",
+  "./partials/settings.html",
+  "./partials/radio.html",
+  "./app.js",
+  "./offline-db.js",
+  "./radio-engine.js",
+  "./eq-engine.js",
+  "./drive-pro.js",
+  "./drive-voice.js",
+  "./admin-settings.js",
+  "./visualizer.js"
 ];
 
 self.addEventListener("install", event => {
-  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return Promise.allSettled(
-        CORE_ASSETS.map(url => cache.add(url).catch(() => null))
-      );
-    })
+    caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS))
   );
+  self.skipWaiting();
 });
 
 self.addEventListener("activate", event => {
   event.waitUntil(
-    (async () => {
-      const keys = await caches.keys();
-      await Promise.all(
+    caches.keys().then(keys =>
+      Promise.all(
         keys
-          .filter(key => key !== CACHE_NAME && key !== OFFLINE_AUDIO_CACHE)
+          .filter(key => key !== CACHE_NAME)
           .map(key => caches.delete(key))
-      );
-      await self.clients.claim();
-    })()
+      )
+    )
   );
+  self.clients.claim();
 });
 
 self.addEventListener("fetch", event => {
@@ -42,31 +49,22 @@ self.addEventListener("fetch", event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (req.url.includes("/offline-track/")) {
-    event.respondWith(
-      caches.open(OFFLINE_AUDIO_CACHE).then(cache => cache.match(req))
-    );
-    return;
-  }
-
-  // HTML, JS aur CSS ke liye Network-First taaki naya code turant aaye
-  const isCodeOrHtml =
+  const isPartialOrHtml =
     req.mode === "navigate" ||
     url.pathname.endsWith(".html") ||
-    url.pathname.endsWith(".js") ||
-    url.pathname.endsWith(".css");
+    url.pathname.includes("/partials/");
 
-  if (isCodeOrHtml) {
+  if (isPartialOrHtml) {
     event.respondWith(
       fetch(req)
         .then(res => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(req, copy)).catch(() => {});
+            caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
           }
           return res;
         })
-        .catch(() => caches.match(req))
+        .catch(() => caches.match(req).then(cached => cached || caches.match("./index.html")))
     );
     return;
   }
@@ -74,15 +72,13 @@ self.addEventListener("fetch", event => {
   event.respondWith(
     caches.match(req).then(cached => {
       if (cached) return cached;
-      return fetch(req)
-        .then(res => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
+      return fetch(req).then(res => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
+        }
+        return res;
+      });
     })
   );
 });
