@@ -108,6 +108,29 @@
         for (const modSrc of moduleFiles) {
           await loadScriptSequential(modSrc);
         }
+        // Ensure tab switching works even if app.js bound before partials existed
+        document.querySelectorAll(".top-nav .nav-tab[data-tab]").forEach(btn => {
+          if (btn.dataset.modularBound === "1") return;
+          btn.dataset.modularBound = "1";
+          btn.addEventListener("click", () => {
+            const targetId = btn.dataset.tab;
+            if (!targetId) return;
+
+            document.querySelectorAll(".top-nav .nav-tab").forEach(t => t.classList.remove("active"));
+            btn.classList.add("active");
+
+            document.querySelectorAll("#partialsMount .tab-view").forEach(view => {
+              view.classList.toggle("active", view.id === targetId);
+            });
+
+            if (targetId === "radioTab" && typeof window.renderRadioList === "function") {
+              window.renderRadioList();
+            }
+          });
+        });
+
+        // Trigger DOMContentLoaded for modules that register listeners on it
+        document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true, cancelable: true }));
       } catch (err) {
         console.error(err);
         if (mount) {
