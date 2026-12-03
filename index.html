@@ -8,7 +8,6 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%2314b8a6'/><text x='50' y='64' font-size='44' font-weight='bold' text-anchor='middle' fill='%230b1315' font-family='sans-serif'>AD</text></svg>" />
   <link rel="stylesheet" href="style.css" />
   <style>
-    /* Force 5 equal pills in the exact same top header space */
     .top-nav {
       display: grid !important;
       grid-template-columns: repeat(5, 1fr) !important;
@@ -27,7 +26,6 @@
       text-overflow: ellipsis !important;
     }
 
-    /* Fix scrolling inside #partialsMount for Settings, Tracks, EQ & Radio */
     .app-shell {
       display: flex !important;
       flex-direction: column !important;
@@ -71,7 +69,6 @@
 
   <!-- MAIN APP SHELL -->
   <div id="appShell" class="app-shell">
-    <!-- CLEAN 5-TAB TOP HEADER -->
     <header class="top-nav">
       <button type="button" class="nav-tab active" data-tab="playerTab">Player</button>
       <button type="button" class="nav-tab" data-tab="tracksTab">Tracks</button>
@@ -80,13 +77,90 @@
       <button type="button" class="nav-tab" data-tab="radioTab">Radio</button>
     </header>
 
-    <!-- DYNAMIC PARTIALS CONTAINER -->
     <div id="partialsMount"></div>
   </div>
 
   <div id="toast" class="toast hidden"></div>
 
   <script>
+    function buildRadialRingIfNeeded() {
+      const ring = document.getElementById("radialRing");
+      if (!ring || ring.dataset.built === "1") return;
+      ring.dataset.built = "1";
+      const totalBars = 72;
+      const cx = 110, cy = 110, innerR = 76;
+      for (let i = 0; i < totalBars; i++) {
+        const angle = (i / totalBars) * Math.PI * 2;
+        const barLen = 10 + Math.abs(Math.sin(i * 0.4)) * 10;
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", (cx + Math.cos(angle) * innerR).toFixed(1));
+        line.setAttribute("y1", (cy + Math.sin(angle) * innerR).toFixed(1));
+        line.setAttribute("x2", (cx + Math.cos(angle) * (innerR + barLen)).toFixed(1));
+        line.setAttribute("y2", (cy + Math.sin(angle) * (innerR + barLen)).toFixed(1));
+        line.setAttribute("stroke", i < totalBars / 2 ? "#c429ff" : "#00f0ff");
+        line.setAttribute("stroke-width", "2.4");
+        line.setAttribute("stroke-linecap", "round");
+        ring.appendChild(line);
+      }
+    }
+
+    function applySavedUiVariant() {
+      const playerTab = document.getElementById("playerTab");
+      const toggleBtn = document.getElementById("toggleUiStyleBtn");
+      if (!playerTab) return;
+      let saved = "round";
+      try { saved = localStorage.getItem("ad_music_player_ui_variant") || "round"; } catch (_) {}
+      const isSquare = saved === "square";
+      playerTab.classList.toggle("ui-variant-square", isSquare);
+      playerTab.classList.toggle("ui-variant-round", !isSquare);
+      if (toggleBtn) toggleBtn.textContent = isSquare ? "UI: Square (0–200%)" : "UI: Round 360°";
+    }
+
+    function bindDelegatedPlayerControls() {
+      if (document.body.dataset.adPlayerDelegated === "1") return;
+      document.body.dataset.adPlayerDelegated = "1";
+
+      document.addEventListener("click", e => {
+        const uiBtn = e.target.closest("#toggleUiStyleBtn");
+        if (uiBtn) {
+          const playerTab = document.getElementById("playerTab");
+          if (!playerTab) return;
+          const isSquare = playerTab.classList.contains("ui-variant-square");
+          const next = isSquare ? "round" : "square";
+          playerTab.classList.toggle("ui-variant-square", next === "square");
+          playerTab.classList.toggle("ui-variant-round", next === "round");
+          uiBtn.textContent = next === "square" ? "UI: Square (0–200%)" : "UI: Round 360°";
+          try { localStorage.setItem("ad_music_player_ui_variant", next); } catch (_) {}
+          return;
+        }
+
+        const volBtn = e.target.closest("#volToggleBtn");
+        if (volBtn) {
+          document.getElementById("volumeDrawer")?.classList.toggle("open");
+          return;
+        }
+
+        const playBtn = e.target.closest("#playPauseBtn");
+        if (playBtn && typeof window.togglePlayPause === "function") {
+          window.togglePlayPause();
+        }
+      });
+
+      document.addEventListener("input", e => {
+        if (e.target?.id === "drawerVolSlider") {
+          const lbl = document.getElementById("drawerVolLabel");
+          if (lbl) lbl.textContent = `${e.target.value}%`;
+        } else if (e.target?.id === "boostVolSlider") {
+          const v = Number(e.target.value);
+          const lbl = document.getElementById("boostVolLabel");
+          if (lbl) {
+            lbl.textContent = `${v}%`;
+            lbl.style.color = v > 100 ? "#ff4766" : "#00ff66";
+          }
+        }
+      });
+    }
+
     (async function bootModularAdMusic() {
       const mount = document.getElementById("partialsMount");
       const partFiles = [
@@ -130,6 +204,10 @@
         if (mount) {
           mount.innerHTML = htmlChunks.join("\n");
         }
+
+        buildRadialRingIfNeeded();
+        applySavedUiVariant();
+        bindDelegatedPlayerControls();
 
         for (const modSrc of moduleFiles) {
           await loadScriptSequential(modSrc);
