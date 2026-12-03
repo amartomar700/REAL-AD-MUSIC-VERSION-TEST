@@ -1,0 +1,20 @@
+<section id="tracksTab" class="tab-view scrollable-view">
+  <div class="search-wrap">
+    <input type="search" id="searchInput" placeholder="Search songs, artists, or albums..." />
+    <button type="button" id="resyncQuickBtn" class="btn-chip" title="Refresh Library">↻</button>
+  </div>
+
+  <div class="sub-tabs">
+    <button type="button" class="sub-tab active" data-sub="all">All Tracks</button>
+    <button type="button" class="sub-tab" data-sub="albums">Albums</button>
+    <button type="button" class="sub-tab" data-sub="favorites">Favorites</button>
+    <button type="button" class="sub-tab" data-sub="offline">Offline</button>
+  </div>
+
+  <div id="albumBackBar" class="album-back-bar hidden">
+    <button type="button" id="backToAlbumsBtn" class="btn-chip">← All Albums</button>
+    <span id="activeAlbumTitle" class="album-heading"></span>
+  </div>
+
+  <div id="tracksListContainer" class="list-container"></div>
+</section>
