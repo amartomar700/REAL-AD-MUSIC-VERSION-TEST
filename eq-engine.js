@@ -1,11 +1,6 @@
 /**
- * AD Music PWA — Complete Equalizer, FX & Linked Bass/Treble Engine (eq-engine.js)
- * Features:
- * 1. Verified bindings for Master EQ, FX Toggle, 5 Presets, 10-Band EQ, Tempo, Punch/Comp, 12 Acoustic Modes & Rotary Knobs
- * 2. Neon touch sparks on every EQ button & switch
- * 3. Real-time neon sparks + glowing smoke particles when rotating Bass/Treble knobs
- * 4. Center divider transformed into an interactive Linked Master Bar (-10 dB to +10 dB) that moves Bass & Treble together with sparks & smoke
- * 5. Auto Bass Boost audio shelf boost (without full-screen background wave)
+ * AD Music PWA — Equalizer, FX, Linked Bass/Treble, Bass Boost Dot Warning & Core Bass Speakers (eq-engine.js)
+ * Note: Does NOT force extra volume boost (boostSlider / boostGain stays untouched unless user sets it).
  */
 
 (function initAdEqEngineModule() {
@@ -38,6 +33,13 @@
   let fxLoopRunning = false;
   let lastFxEmitTime = 0;
 
+  let speakerCanvas = null;
+  let speakerCtx = null;
+  let speakerAnimId = null;
+  let speakerPhase = 0;
+  let speakerFreqData = null;
+  let bassCloneArmed = false;
+
   function getSafeState() {
     if (typeof state === "undefined" || !state) return null;
     if (!Array.isArray(state.eqGains) || state.eqGains.length !== 10) {
@@ -59,7 +61,7 @@
     if (oldWave) oldWave.remove();
   }
 
-  /* ==================== STYLES FOR MASTER LINKED BAR & NEON EFFECTS ==================== */
+  /* ==================== STYLES FOR LINKED BAR, DOT CLONE & CORE SPEAKERS ==================== */
   function injectEqInteractiveStyles() {
     if (document.getElementById("adEqInteractiveStyles")) return;
     const style = document.createElement("style");
@@ -145,11 +147,12 @@
         pointer-events: none;
       }
 
-      /* Auto Bass Boost Bar inside EQ Tab */
+      /* Auto Bass Boost Bar + Tiny Dot Clone Button */
       .ad-autobass-bar {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 10px;
         padding: 9px 12px;
         margin: 8px 0 4px;
         border-radius: 14px;
@@ -159,6 +162,42 @@
       .ad-autobass-bar.active {
         box-shadow: 0 0 18px rgba(0, 245, 212, 0.32), inset 0 0 12px rgba(168, 85, 247, 0.25);
         border-color: #00f5d4;
+      }
+
+      .ad-bass-dot-clone {
+        width: 16px;
+        height: 16px;
+        min-width: 16px;
+        border-radius: 50%;
+        border: 1.5px solid #f59e0b;
+        background: radial-gradient(circle at 35% 35%, #fde047, #f97316 65%, #9a3412);
+        box-shadow: 0 0 10px rgba(245, 158, 11, 0.8), 0 0 18px rgba(239, 68, 68, 0.45);
+        cursor: pointer;
+        padding: 0;
+        transition: transform 0.14s ease, box-shadow 0.14s ease;
+      }
+      .ad-bass-dot-clone:hover {
+        transform: scale(1.18);
+      }
+      .ad-bass-dot-clone.armed {
+        border-color: #ef4444;
+        box-shadow: 0 0 14px #ef4444, 0 0 24px #f59e0b;
+        transform: scale(1.22);
+      }
+
+      .ad-bass-warning-banner {
+        margin-top: 6px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: rgba(239, 68, 68, 0.16);
+        border: 1px solid rgba(248, 113, 113, 0.65);
+        color: #fecaca;
+        font-size: 11px;
+        line-height: 1.35;
+        box-shadow: 0 0 14px rgba(239, 68, 68, 0.25);
+      }
+      .ad-bass-warning-banner.hidden {
+        display: none;
       }
     `;
     document.head.appendChild(style);
@@ -324,7 +363,144 @@
     startFxLoop();
   }
 
-  /* ==================== AUTO BASS BOOST (AUDIO ONLY, NO FULL-SCREEN WAVE) ==================== */
+  /* ==================== 2 PUMPING BASS SPEAKERS ABOVE CORE PLAY BUTTON ==================== */
+  function ensureCoreBassSpeakers() {
+    const transportRow = document.querySelector("#playerTab .transport-row");
+    const playBtn = document.getElementById("playPauseBtn");
+    if (!transportRow || !playBtn) return;
+
+    transportRow.style.position = "relative";
+
+    if (!speakerCanvas || !transportRow.contains(speakerCanvas)) {
+      speakerCanvas = document.createElement("canvas");
+      speakerCanvas.id = "adCoreBassSpeakersCanvas";
+      speakerCanvas.width = 240;
+      speakerCanvas.height = 76;
+      speakerCanvas.style.cssText = `
+        position: absolute;
+        left: 50%;
+        top: -54px;
+        transform: translateX(-50%);
+        width: 224px;
+        height: 68px;
+        pointer-events: none;
+        z-index: 6;
+      `;
+      transportRow.appendChild(speakerCanvas);
+      speakerCtx = speakerCanvas.getContext("2d");
+    }
+
+    if (!speakerAnimId) {
+      startCoreBassSpeakersLoop();
+    }
+  }
+
+  function drawSinglePumpingSpeaker(ctx, cx, cy, pumpAmount, side, bassEnergy) {
+    const dir = side === "left" ? -1 : 1;
+    const coneScale = 1 + pumpAmount * 0.24;
+
+    // 1. Expanding extra bass waves coming out of the speaker cone
+    for (let w = 0; w < 3; w++) {
+      const waveProg = ((speakerPhase * 0.22 + w * 0.33) % 1);
+      const waveRadius = 15 + waveProg * 28;
+      const waveAlpha = (1 - waveProg) * (0.25 + bassEnergy * 0.65);
+
+      ctx.save();
+      ctx.beginPath();
+      const startAng = side === "left" ? Math.PI * 0.65 : -Math.PI * 0.35;
+      const endAng = side === "left" ? Math.PI * 1.35 : Math.PI * 0.35;
+      ctx.arc(cx + dir * 6, cy, waveRadius, startAng, endAng);
+      ctx.strokeStyle = w % 2 === 0 ? `rgba(0, 245, 212, ${waveAlpha.toFixed(3)})` : `rgba(168, 85, 247, ${waveAlpha.toFixed(3)})`;
+      ctx.lineWidth = 2.2 - waveProg * 1.1;
+      ctx.shadowColor = w % 2 === 0 ? "#00f5d4" : "#a855f7";
+      ctx.shadowBlur = 10;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Speaker cabinet housing
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(coneScale, coneScale);
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    ctx.strokeStyle = "#00f5d4";
+    ctx.shadowColor = "#a855f7";
+    ctx.shadowBlur = 12 + pumpAmount * 14;
+    ctx.lineWidth = 1.8;
+
+    ctx.beginPath();
+    ctx.roundRect(-14, -14, 28, 28, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Outer woofer ring
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+    ctx.strokeStyle = "#a855f7";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Pumping inner dust cap
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.2 + pumpAmount * 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#00f5d4";
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function startCoreBassSpeakersLoop() {
+    if (!speakerCtx) return;
+
+    function tickSpeakers() {
+      speakerAnimId = requestAnimationFrame(tickSpeakers);
+      if (!speakerCtx || !speakerCanvas) return;
+
+      const s = getSafeState();
+      const hasAnalyser = typeof analyserNode !== "undefined" && analyserNode;
+      let bassEnergy = 0;
+
+      if (s?.isPlaying && !s.isRadioMode && hasAnalyser) {
+        if (!speakerFreqData || speakerFreqData.length !== analyserNode.frequencyBinCount) {
+          speakerFreqData = new Uint8Array(analyserNode.frequencyBinCount);
+        }
+        analyserNode.getByteFrequencyData(speakerFreqData);
+        let sum = 0;
+        for (let i = 0; i < 7; i++) sum += speakerFreqData[i] || 0;
+        bassEnergy = Math.min(1, sum / (7 * 225));
+      } else if (s?.isPlaying) {
+        bassEnergy = 0.35 + Math.abs(Math.sin(speakerPhase * 1.4)) * 0.45;
+      } else {
+        bassEnergy = 0.08;
+      }
+
+      const boostMult = s?.autoBassBoost ? 1.35 : 1.0;
+      const pump = Math.min(1.25, (bassEnergy * 0.85 + Math.max(0, (s?.bassDb || 0) / 20)) * boostMult);
+      speakerPhase += 0.08 + pump * 0.14;
+
+      speakerCtx.clearRect(0, 0, speakerCanvas.width, speakerCanvas.height);
+
+      // Left speaker just above-left of thumb/play button, Right speaker just above-right
+      drawSinglePumpingSpeaker(speakerCtx, 52, 42, pump, "left", bassEnergy * boostMult);
+      drawSinglePumpingSpeaker(speakerCtx, 188, 42, pump, "right", bassEnergy * boostMult);
+    }
+
+    tickSpeakers();
+  }
+
+  /* ==================== AUTO BASS BOOST + TINY DOT CLONE WITH WARNING ==================== */
+  function triggerBassBoostWarning(messageText) {
+    const warnEl = document.getElementById("adBassBoostWarningBox");
+    if (warnEl) {
+      warnEl.textContent = messageText;
+      warnEl.classList.remove("hidden");
+    }
+    if (typeof showToast === "function") {
+      showToast(messageText);
+    }
+  }
+
   function setAutoBassBoost(enabled) {
     removeLegacyWaveCanvasIfAny();
     const s = getSafeState();
@@ -334,17 +510,20 @@
 
     const bar = document.getElementById("autoBassBarWrap");
     const chk = document.getElementById("autoBassBoostToggle");
+    const dotBtn = document.getElementById("adBassDotCloneBtn");
     if (bar) bar.classList.toggle("active", s.autoBassBoost);
     if (chk) chk.checked = s.autoBassBoost;
+    if (dotBtn) dotBtn.classList.toggle("armed", s.autoBassBoost);
 
     if (s.autoBassBoost) {
       if (typeof initAudioGraph === "function") initAudioGraph();
       if (s.bassDb < 5) {
         updateRotaryKnobUI("bass", 6, false);
       }
-      if (typeof showToast === "function") showToast("Auto Bass Boost ON");
-    } else if (typeof showToast === "function") {
-      showToast("Auto Bass Boost OFF");
+      if (typeof showToast === "function") showToast("Auto Bass Boost ON • Speakers Pumping");
+    } else {
+      bassCloneArmed = false;
+      if (typeof showToast === "function") showToast("Auto Bass Boost OFF");
     }
     applyEffectiveEqToAudio();
   }
@@ -353,38 +532,70 @@
     removeLegacyWaveCanvasIfAny();
     const shell = document.querySelector("#eqTab .eq-neon-shell");
     const divider = shell?.querySelector(".eq-neon-divider");
-    if (!shell || !divider || document.getElementById("autoBassBarWrap")) return;
+    if (!shell || !divider) return;
 
-    const s = getSafeState();
-    const wrap = document.createElement("div");
-    wrap.id = "autoBassBarWrap";
-    wrap.className = "ad-autobass-bar" + (s?.autoBassBoost ? " active" : "");
-    wrap.innerHTML = `
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="font-size:15px;">⚡</span>
-        <div>
-          <div style="font-size:12.5px;font-weight:700;color:#f8fafc;">Auto Bass Boost</div>
-          <div style="font-size:10px;color:#38bdf8;">Dynamic Low-End Bass Enhancement</div>
+    if (!document.getElementById("autoBassBarWrap")) {
+      const s = getSafeState();
+      const wrap = document.createElement("div");
+      wrap.id = "autoBassBarWrap";
+      wrap.className = "ad-autobass-bar" + (s?.autoBassBoost ? " active" : "");
+      wrap.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:15px;">⚡</span>
+          <div>
+            <div style="font-size:12.5px;font-weight:700;color:#f8fafc;">Auto Bass Boost</div>
+            <div style="font-size:10px;color:#38bdf8;">Dynamic Low-End + Dual Speaker Pump</div>
+          </div>
         </div>
-      </div>
-      <label class="switch">
-        <input type="checkbox" id="autoBassBoostToggle" ${s?.autoBassBoost ? "checked" : ""} />
-        <span class="slider"></span>
-      </label>
-    `;
-    divider.parentNode.insertBefore(wrap, divider);
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button type="button" id="adBassDotCloneBtn" class="ad-bass-dot-clone ${s?.autoBassBoost ? "armed" : ""}" title="Bass Boost Warning Dot — Press to warn / toggle"></button>
+          <label class="switch">
+            <input type="checkbox" id="autoBassBoostToggle" ${s?.autoBassBoost ? "checked" : ""} />
+            <span class="slider"></span>
+          </label>
+        </div>
+      `;
 
-    const toggle = document.getElementById("autoBassBoostToggle");
-    if (toggle) {
-      toggle.addEventListener("change", e => {
-        const rect = wrap.getBoundingClientRect();
-        spawnNeonSparks(rect.right - 28, rect.top + rect.height / 2, "#00f5d4", 16);
-        setAutoBassBoost(e.target.checked);
-      });
+      const warnBox = document.createElement("div");
+      warnBox.id = "adBassBoostWarningBox";
+      warnBox.className = "ad-bass-warning-banner hidden";
+
+      divider.parentNode.insertBefore(wrap, divider);
+      divider.parentNode.insertBefore(warnBox, divider);
+
+      const toggle = document.getElementById("autoBassBoostToggle");
+      if (toggle) {
+        toggle.addEventListener("change", e => {
+          const rect = wrap.getBoundingClientRect();
+          spawnNeonSparks(rect.right - 28, rect.top + rect.height / 2, "#00f5d4", 16);
+          setAutoBassBoost(e.target.checked);
+        });
+      }
+
+      const dotBtn = document.getElementById("adBassDotCloneBtn");
+      if (dotBtn) {
+        dotBtn.addEventListener("click", e => {
+          e.preventDefault();
+          const rect = dotBtn.getBoundingClientRect();
+          spawnNeonSparks(rect.left + rect.width / 2, rect.top + rect.height / 2, "#f59e0b", 16);
+
+          const curState = getSafeState();
+          if (!curState?.autoBassBoost && !bassCloneArmed) {
+            bassCloneArmed = true;
+            triggerBassBoostWarning("⚠️ Warning: High Bass Boost speakers aur earphones par heavy pressure daal sakta hai. Confirm karne ke liye dot par dobara press karein.");
+          } else {
+            const nextVal = !curState?.autoBassBoost;
+            bassCloneArmed = false;
+            const warnEl = document.getElementById("adBassBoostWarningBox");
+            if (warnEl) warnEl.classList.add("hidden");
+            setAutoBassBoost(nextVal);
+          }
+        });
+      }
     }
   }
 
-  /* ==================== APPLY EFFECTIVE EQ & FX TO AUDIO ==================== */
+  /* ==================== APPLY EFFECTIVE EQ & FX TO AUDIO (NO EXTRA VOLUME BOOST) ==================== */
   function applyEffectiveEqToAudio() {
     const s = getSafeState();
     if (!s) return;
@@ -432,6 +643,13 @@
     const tempoVal = Number(document.getElementById("tempoSlider")?.value ?? 1.0);
     if (typeof audio !== "undefined" && audio) {
       audio.playbackRate = fxOn ? tempoVal : 1.0;
+    }
+
+    // Safety check: ensure no hidden extra volume boost is applied when boostSlider is at 100%
+    const boostSlider = document.getElementById("boostSlider");
+    if (boostSlider && typeof boostGain !== "undefined" && boostGain && typeof audioCtx !== "undefined" && audioCtx) {
+      const bPct = Number(boostSlider.value || 100);
+      boostGain.gain.setTargetAtTime(bPct / 100, audioCtx.currentTime, 0.02);
     }
   }
 
@@ -658,8 +876,8 @@
     if (typeof initEqBandsGrid === "function") initEqBandsGrid();
     injectAutoBassBoostControl();
     setupCenterLinkedBassTrebleBar();
+    ensureCoreBassSpeakers();
 
-    // 1. EQ & FX Master Toggles
     const eqToggle = document.getElementById("eqMasterToggle");
     if (eqToggle && eqToggle.dataset.eqBound !== "1") {
       eqToggle.dataset.eqBound = "1";
@@ -680,7 +898,6 @@
       });
     }
 
-    // 2. 5 EQ Preset Buttons
     document.querySelectorAll(".eq-preset-btn").forEach(btn => {
       attachButtonNeonSpark(btn, "#a855f7");
       if (btn.dataset.eqBound === "1") return;
@@ -699,7 +916,6 @@
       });
     });
 
-    // 3. 10-Band Vertical Sliders
     document.querySelectorAll("#eqBandsGrid input[type='range']").forEach(inp => {
       if (inp.dataset.eqBound === "1") return;
       inp.dataset.eqBound = "1";
@@ -715,7 +931,6 @@
       });
     });
 
-    // 4. Tempo & Punch/Comp Sliders
     const tempoSlider = document.getElementById("tempoSlider");
     if (tempoSlider && tempoSlider.dataset.eqBound !== "1") {
       tempoSlider.dataset.eqBound = "1";
@@ -739,7 +954,6 @@
       });
     }
 
-    // 5. 12 Acoustic Mode Buttons
     document.querySelectorAll("#acousticGrid .ac-btn, .acoustic-grid .ac-btn").forEach(btn => {
       attachButtonNeonSpark(btn, "#00f5d4");
       if (btn.dataset.eqBound === "1") return;
@@ -768,7 +982,6 @@
       });
     });
 
-    // 6. Bass & Treble Rotary Knobs
     bindRotaryKnob("bassKnobUnit", "bass");
     bindRotaryKnob("trebleKnobUnit", "treble");
     updateRotaryKnobUI("bass", s.bassDb, false);
