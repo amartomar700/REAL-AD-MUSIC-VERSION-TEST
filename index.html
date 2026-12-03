@@ -16,7 +16,18 @@
       width: 100% !important;
       box-sizing: border-box !important;
     }
-    /* <-- YAHAN NEECHE SCROLL FIX CSS PASTE KAREIN --> */
+    .top-nav .nav-tab {
+      width: 100% !important;
+      min-width: 0 !important;
+      padding: 8px 2px !important;
+      font-size: 12px !important;
+      text-align: center !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+    }
+
+    /* Fix scrolling inside #partialsMount for Settings, Tracks, EQ & Radio */
     .app-shell {
       display: flex !important;
       flex-direction: column !important;
@@ -40,18 +51,6 @@
       overflow-y: auto !important;
       -webkit-overflow-scrolling: touch !important;
       padding-bottom: 90px !important;
-    }
-  </style>
-</head>
-    .top-nav .nav-tab {
-      width: 100% !important;
-      min-width: 0 !important;
-      padding: 8px 2px !important;
-      font-size: 12px !important;
-      text-align: center !important;
-      white-space: nowrap !important;
-      overflow: hidden !important;
-      text-overflow: ellipsis !important;
     }
   </style>
 </head>
@@ -135,7 +134,7 @@
         for (const modSrc of moduleFiles) {
           await loadScriptSequential(modSrc);
         }
-        // Ensure tab switching works even if app.js bound before partials existed
+
         document.querySelectorAll(".top-nav .nav-tab[data-tab]").forEach(btn => {
           if (btn.dataset.modularBound === "1") return;
           btn.dataset.modularBound = "1";
@@ -156,12 +155,11 @@
           });
         });
 
-        // Trigger DOMContentLoaded for modules that register listeners on it
         document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true, cancelable: true }));
       } catch (err) {
-        console.error(err);
+        console.error("Partial boot error:", err);
         if (mount) {
-          mount.innerHTML = `<div class="card"><p class="error-text">UI parts load karne mein dikkat aayi. Kripya page refresh karein.</p></div>`;
+          mount.innerHTML = `<div class="card"><p class="error-text">UI parts load karne mein dikkat aayi: ${err.message}. Kripya page refresh karein.</p></div>`;
         }
       }
     })();
