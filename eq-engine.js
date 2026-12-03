@@ -1,11 +1,11 @@
 /**
- * AD Music PWA — Complete Equalizer, FX, Linked Bass/Treble Bar & Reactive Wave Engine (eq-engine.js)
+ * AD Music PWA — Complete Equalizer, FX & Linked Bass/Treble Engine (eq-engine.js)
  * Features:
  * 1. Verified bindings for Master EQ, FX Toggle, 5 Presets, 10-Band EQ, Tempo, Punch/Comp, 12 Acoustic Modes & Rotary Knobs
  * 2. Neon touch sparks on every EQ button & switch
  * 3. Real-time neon sparks + glowing smoke particles when rotating Bass/Treble knobs
  * 4. Center divider transformed into an interactive Linked Master Bar (-10 dB to +10 dB) that moves Bass & Treble together with sparks & smoke
- * 5. Auto Bass Boost toggle with full-screen real-time bass-reactive neon sound wave background
+ * 5. Auto Bass Boost audio shelf boost (without full-screen background wave)
  */
 
 (function initAdEqEngineModule() {
@@ -36,12 +36,6 @@
   let fxCanvas = null;
   let fxCtx = null;
   let fxLoopRunning = false;
-
-  let waveCanvas = null;
-  let waveCtx = null;
-  let waveAnimId = null;
-  let wavePhase = 0;
-  let waveFreqData = null;
   let lastFxEmitTime = 0;
 
   function getSafeState() {
@@ -58,6 +52,11 @@
       state.autoBassBoost = localStorage.getItem("admusic_autobass") === "1";
     }
     return state;
+  }
+
+  function removeLegacyWaveCanvasIfAny() {
+    const oldWave = document.getElementById("adAutoBassWaveBg");
+    if (oldWave) oldWave.remove();
   }
 
   /* ==================== STYLES FOR MASTER LINKED BAR & NEON EFFECTS ==================== */
@@ -290,7 +289,6 @@
     const edgeX = cx + Math.cos(rad) * r;
     const edgeY = cy + Math.sin(rad) * r;
 
-    // Sparks from knob pointer edge
     for (let i = 0; i < 5; i++) {
       const spread = rad + (Math.random() - 0.5) * 1.3;
       const speed = 1.6 + Math.random() * 3.4;
@@ -307,7 +305,6 @@
       });
     }
 
-    // Glowing smoke puffs around the rotating dial
     for (let j = 0; j < 2; j++) {
       particles.push({
         type: "smoke",
@@ -327,128 +324,9 @@
     startFxLoop();
   }
 
-  /* ==================== FULL-SCREEN REAL-TIME SOUND WAVE (AUTO BASS BOOST) ==================== */
-  function ensureFullScreenWaveCanvas() {
-    if (waveCanvas && document.body.contains(waveCanvas)) return;
-    waveCanvas = document.createElement("canvas");
-    waveCanvas.id = "adAutoBassWaveBg";
-    waveCanvas.style.cssText = `
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      pointer-events: none;
-      z-index: 0;
-      opacity: 0;
-      transition: opacity 0.35s ease;
-    `;
-    document.body.insertBefore(waveCanvas, document.body.firstChild);
-    waveCtx = waveCanvas.getContext("2d");
-
-    const resizeWave = () => {
-      if (!waveCanvas) return;
-      waveCanvas.width = window.innerWidth;
-      waveCanvas.height = window.innerHeight;
-    };
-    resizeWave();
-    window.addEventListener("resize", resizeWave);
-  }
-
-  function startFullScreenBassWave() {
-    ensureFullScreenWaveCanvas();
-    if (!waveCanvas || !waveCtx) return;
-    waveCanvas.style.opacity = "1";
-    if (waveAnimId) return;
-
-    function renderWave() {
-      const s = getSafeState();
-      if (!s || !s.autoBassBoost) {
-        if (waveCanvas) waveCanvas.style.opacity = "0";
-        waveAnimId = null;
-        return;
-      }
-
-      waveAnimId = requestAnimationFrame(renderWave);
-      const w = waveCanvas.width;
-      const h = waveCanvas.height;
-      waveCtx.clearRect(0, 0, w, h);
-
-      let bassEnergy = 0;
-      const hasAnalyser = typeof analyserNode !== "undefined" && analyserNode;
-      if (s.isPlaying && !s.isRadioMode && hasAnalyser) {
-        if (!waveFreqData || waveFreqData.length !== analyserNode.frequencyBinCount) {
-          waveFreqData = new Uint8Array(analyserNode.frequencyBinCount);
-        }
-        analyserNode.getByteFrequencyData(waveFreqData);
-        let sum = 0;
-        for (let i = 0; i < 8; i++) sum += waveFreqData[i] || 0;
-        bassEnergy = sum / (8 * 255);
-      } else if (s.isPlaying) {
-        bassEnergy = 0.32 + Math.abs(Math.sin(wavePhase * 1.5)) * 0.42;
-      } else {
-        bassEnergy = 0.14;
-      }
-
-      wavePhase += 0.045 + bassEnergy * 0.085;
-
-      // Ambient full-screen radial bass glow
-      const bgGlow = waveCtx.createRadialGradient(w * 0.5, h * 0.52, 20, w * 0.5, h * 0.52, Math.max(w, h) * 0.65);
-      bgGlow.addColorStop(0, `rgba(168, 85, 247, ${(0.08 + bassEnergy * 0.22).toFixed(3)})`);
-      bgGlow.addColorStop(0.5, `rgba(0, 245, 212, ${(0.05 + bassEnergy * 0.14).toFixed(3)})`);
-      bgGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
-      waveCtx.fillStyle = bgGlow;
-      waveCtx.fillRect(0, 0, w, h);
-
-      // 4 layered real-time neon sound waves across the full screen
-      const waveConfigs = [
-        { amp: 26 + bassEnergy * 95, freq: 0.011, speed: 1.0, color: "rgba(0, 245, 212, 0.42)", width: 2.6, yRatio: 0.48 },
-        { amp: 22 + bassEnergy * 82, freq: 0.016, speed: -1.35, color: "rgba(168, 85, 247, 0.42)", width: 2.4, yRatio: 0.52 },
-        { amp: 18 + bassEnergy * 68, freq: 0.022, speed: 1.7, color: "rgba(56, 189, 248, 0.34)", width: 1.8, yRatio: 0.44 },
-        { amp: 15 + bassEnergy * 58, freq: 0.008, speed: -0.85, color: "rgba(232, 121, 249, 0.30)", width: 1.8, yRatio: 0.56 }
-      ];
-
-      waveConfigs.forEach((cfg, idx) => {
-        waveCtx.save();
-        waveCtx.beginPath();
-        waveCtx.strokeStyle = cfg.color;
-        waveCtx.shadowColor = cfg.color;
-        waveCtx.shadowBlur = 14 + bassEnergy * 16;
-        waveCtx.lineWidth = cfg.width;
-
-        const centerY = h * cfg.yRatio;
-        for (let x = 0; x <= w; x += 6) {
-          const normX = x / w;
-          const envelope = Math.sin(normX * Math.PI);
-          let binBoost = 0;
-          if (waveFreqData && s.isPlaying && !s.isRadioMode) {
-            const binIdx = Math.min(waveFreqData.length - 1, Math.floor(normX * 36) + idx * 2);
-            binBoost = ((waveFreqData[binIdx] || 0) / 255) * 34 * bassEnergy;
-          }
-          const y =
-            centerY +
-            Math.sin(x * cfg.freq + wavePhase * cfg.speed + idx) * cfg.amp * envelope +
-            Math.cos(x * cfg.freq * 1.9 - wavePhase * 1.2) * (cfg.amp * 0.35 + binBoost) * envelope;
-
-          if (x === 0) waveCtx.moveTo(x, y);
-          else waveCtx.lineTo(x, y);
-        }
-        waveCtx.stroke();
-        waveCtx.restore();
-      });
-    }
-
-    renderWave();
-  }
-
-  function stopFullScreenBassWave() {
-    if (waveCanvas) waveCanvas.style.opacity = "0";
-    if (waveAnimId) {
-      cancelAnimationFrame(waveAnimId);
-      waveAnimId = null;
-    }
-  }
-
+  /* ==================== AUTO BASS BOOST (AUDIO ONLY, NO FULL-SCREEN WAVE) ==================== */
   function setAutoBassBoost(enabled) {
+    removeLegacyWaveCanvasIfAny();
     const s = getSafeState();
     if (!s) return;
     s.autoBassBoost = Boolean(enabled);
@@ -461,20 +339,18 @@
 
     if (s.autoBassBoost) {
       if (typeof initAudioGraph === "function") initAudioGraph();
-      // Give punchy sub-bass boost when Auto Bass Boost is active
       if (s.bassDb < 5) {
         updateRotaryKnobUI("bass", 6, false);
       }
-      startFullScreenBassWave();
-      if (typeof showToast === "function") showToast("Auto Bass Boost ON • Live Wave Active");
-    } else {
-      stopFullScreenBassWave();
-      if (typeof showToast === "function") showToast("Auto Bass Boost OFF");
+      if (typeof showToast === "function") showToast("Auto Bass Boost ON");
+    } else if (typeof showToast === "function") {
+      showToast("Auto Bass Boost OFF");
     }
     applyEffectiveEqToAudio();
   }
 
   function injectAutoBassBoostControl() {
+    removeLegacyWaveCanvasIfAny();
     const shell = document.querySelector("#eqTab .eq-neon-shell");
     const divider = shell?.querySelector(".eq-neon-divider");
     if (!shell || !divider || document.getElementById("autoBassBarWrap")) return;
@@ -485,10 +361,10 @@
     wrap.className = "ad-autobass-bar" + (s?.autoBassBoost ? " active" : "");
     wrap.innerHTML = `
       <div style="display:flex;align-items:center;gap:8px;">
-        <span style="font-size:15px;">🌊</span>
+        <span style="font-size:15px;">⚡</span>
         <div>
           <div style="font-size:12.5px;font-weight:700;color:#f8fafc;">Auto Bass Boost</div>
-          <div style="font-size:10px;color:#38bdf8;">Real-Time Full-Screen Bass Wave</div>
+          <div style="font-size:10px;color:#38bdf8;">Dynamic Low-End Bass Enhancement</div>
         </div>
       </div>
       <label class="switch">
@@ -542,7 +418,6 @@
       });
     }
 
-    // Sync Compressor / Punch slider
     const compVal = Number(document.getElementById("compSlider")?.value ?? 4);
     if (typeof compressorNode !== "undefined" && compressorNode) {
       if (fxOn) {
@@ -554,7 +429,6 @@
       }
     }
 
-    // Sync Tempo slider
     const tempoVal = Number(document.getElementById("tempoSlider")?.value ?? 1.0);
     if (typeof audio !== "undefined" && audio) {
       audio.playbackRate = fxOn ? tempoVal : 1.0;
@@ -588,12 +462,12 @@
     const s = getSafeState();
     if (!s) return;
     const avgDb = Math.round((s.bassDb + s.trebleDb) / 2);
-    const norm = (avgDb + 10) / 20; // 0 (bottom -10) to 1 (top +10)
+    const norm = (avgDb + 10) / 20;
     const thumb = document.getElementById("adLinkedBarThumb");
     const fill = document.getElementById("adLinkedBarFill");
 
     if (thumb) {
-      const topPct = (1 - norm) * 82 + 9; // 9% to 91%
+      const topPct = (1 - norm) * 82 + 9;
       thumb.style.top = `${topPct.toFixed(1)}%`;
       thumb.textContent = avgDb > 0 ? `+${avgDb}` : `${avgDb}`;
     }
@@ -712,7 +586,7 @@
     const updateFromClientY = clientY => {
       const rect = vsep.getBoundingClientRect();
       const relY = Math.max(0, Math.min(rect.height, clientY - rect.top));
-      const ratio = 1 - relY / rect.height; // 1 at top (+10), 0 at bottom (-10)
+      const ratio = 1 - relY / rect.height;
       const targetDb = Math.round(ratio * 20 - 10);
 
       if (typeof initAudioGraph === "function") initAudioGraph();
@@ -763,7 +637,7 @@
 
     const trigger = e => {
       const rect = el.getBoundingClientRect();
-      const pt = e.touches?.[0] || e;
+      const pt = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
       const x = pt.clientX || rect.left + rect.width / 2;
       const y = pt.clientY || rect.top + rect.height / 2;
       spawnNeonSparks(x, y, color, 14);
@@ -772,9 +646,11 @@
     };
 
     el.addEventListener("pointerdown", trigger);
+    el.addEventListener("touchstart", trigger, { passive: true });
   }
 
   function bindAllEqControls() {
+    removeLegacyWaveCanvasIfAny();
     const s = getSafeState();
     if (!s) return;
 
@@ -809,11 +685,13 @@
       attachButtonNeonSpark(btn, "#a855f7");
       if (btn.dataset.eqBound === "1") return;
       btn.dataset.eqBound = "1";
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", e => {
+        e.preventDefault();
+        const currentBtn = e.currentTarget;
         if (typeof initAudioGraph === "function") initAudioGraph();
         document.querySelectorAll(".eq-preset-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        const presetName = btn.dataset.preset;
+        currentBtn.classList.add("active");
+        const presetName = currentBtn.dataset.preset;
         const gains = LOCAL_EQ_PRESETS[presetName] || LOCAL_EQ_PRESETS.normal;
         s.eqGains = [...gains];
         syncEqSlidersUI();
@@ -862,17 +740,30 @@
     }
 
     // 5. 12 Acoustic Mode Buttons
-    document.querySelectorAll(".ac-btn").forEach(btn => {
+    document.querySelectorAll("#acousticGrid .ac-btn, .acoustic-grid .ac-btn").forEach(btn => {
       attachButtonNeonSpark(btn, "#00f5d4");
       if (btn.dataset.eqBound === "1") return;
       btn.dataset.eqBound = "1";
-      btn.addEventListener("click", () => {
-        if (typeof initAudioGraph === "function") initAudioGraph();
-        document.querySelectorAll(".ac-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        const mode = btn.dataset.ac;
+      btn.addEventListener("click", e => {
+        e.preventDefault();
+        const currentBtn = e.currentTarget;
+        const mode = currentBtn.dataset.ac;
+        if (!mode) return;
+
+        document.querySelectorAll("#acousticGrid .ac-btn, .acoustic-grid .ac-btn").forEach(b => {
+          b.classList.remove("active");
+        });
+        currentBtn.classList.add("active");
+
         s.activeAcousticMode = mode;
         s.acousticGains = [...(LOCAL_ACOUSTIC_PRESETS[mode] || LOCAL_ACOUSTIC_PRESETS.pure)];
+
+        if (typeof initAudioGraph === "function") {
+          initAudioGraph();
+          if (typeof audioCtx !== "undefined" && audioCtx && audioCtx.state === "suspended") {
+            audioCtx.resume().catch(() => {});
+          }
+        }
         applyEffectiveEqToAudio();
       });
     });
@@ -882,11 +773,6 @@
     bindRotaryKnob("trebleKnobUnit", "treble");
     updateRotaryKnobUI("bass", s.bassDb, false);
     updateRotaryKnobUI("treble", s.trebleDb, false);
-
-    // 7. Restore Auto Bass Boost Wave if previously ON
-    if (s.autoBassBoost) {
-      startFullScreenBassWave();
-    }
   }
 
   window.applyEffectiveEqToAudio = applyEffectiveEqToAudio;
