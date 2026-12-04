@@ -307,7 +307,60 @@ function jsonpRequest(url) {
     document.body.appendChild(script);
   });
 }
+async function handleAuth() {
+  const emailEl = document.getElementById("authEmail");
+  const nameEl = document.getElementById("authName");
+  const codeEl = document.getElementById("authCode");
+  const errEl = document.getElementById("authError");
+  const btnEl = document.getElementById("authSubmitBtn");
 
+  const email = (emailEl?.value || "").trim();
+  const name = (nameEl?.value || "").trim();
+  const accessCode = (codeEl?.value || "").trim();
+
+  if (errEl) errEl.textContent = "";
+  if (!email || !accessCode) {
+    if (errEl) errEl.textContent = "Email aur Access Code zaroori hai.";
+    return;
+  }
+
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = "Signing in...";
+  }
+
+  try {
+    const res = await fetch(GAS_WEBAPP_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "auth",
+        email,
+        name,
+        accessCode,
+        deviceId: state.deviceId
+      })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      if (errEl) errEl.textContent = data.error || "Sign in failed";
+      return;
+    }
+
+    state.user = data.user;
+    localStorage.setItem("admusic_user", JSON.stringify(data.user));
+    document.getElementById("authScreen")?.classList.add("hidden");
+    renderProfile();
+    if (typeof loadSongs === "function") loadSongs();
+  } catch (_) {
+    if (errEl) errEl.textContent = "Network error. Check Apps Script URL.";
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = "Continue";
+    }
+  }
+}
 /* ==================== LIBRARY LOADER, FILTERS & RENDER ==================== */
 function saveSongsCacheSafely(songs) {
   Object.keys(localStorage).forEach(k => {
@@ -800,7 +853,7 @@ function playNextTrack() {
 /* ==================== CORE EVENT BINDINGS ==================== */
 function bindCoreEvents() {
   document.querySelectorAll(".nav-tab").forEach(btn => { btn.onclick = () => switchTab(btn.dataset.tab); });
-
+document.getElementById("authSubmitBtn")?.addEventListener("click", handleAuth);
   document.querySelectorAll(".sub-tab").forEach(btn => {
     btn.onclick = () => {
       document.querySelectorAll(".sub-tab").forEach(b => b.classList.remove("active"));
