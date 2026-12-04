@@ -1,7 +1,7 @@
 /**
- * AD Music PWA — Clean Core Player & Library Engine (app.js)
- * Modular companions: offline-db.js, radio-engine.js, eq-engine.js,
- * drive-voice.js, admin-settings.js, visualizer.js
+- AD Music PWA — Clean Core Player & Library Engine (app.js)
+- Modular companions: offline-db.js, radio-engine.js, eq-engine.js,
+- drive-voice.js, admin-settings.js, visualizer.js
  */
 
 const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwSr-j8h-BR8mgzU2c-9K0yuLokz7qcTAV8uxsW3ih8XLOADPCamdIg6OxIt7sNsZqQ/exec";
@@ -308,7 +308,45 @@ function jsonpRequest(url) {
   });
 }
 
-/* ==================== FILTERS & LIBRARY ==================== */
+/* ==================== LIBRARY LOADER, FILTERS & RENDER ==================== */
+async function loadSongs() {
+  try {
+    const params = new URLSearchParams({
+      action: "getSongs",
+      userId: state.user?.id || "",
+      email: state.user?.email || "",
+      deviceId: state.deviceId || getDeviceId()
+    });
+    const res = await jsonpRequest(`${GAS_WEBAPP_URL}?${params.toString()}`);
+    const list = Array.isArray(res)
+      ? res
+      : Array.isArray(res?.songs)
+        ? res.songs
+        : Array.isArray(res?.data)
+          ? res.data
+          : [];
+
+    state.allSongs = list.map((item, idx) => ({
+      id: item.id || item.songId || item.fileId || `song_${idx + 1}`,
+      title: item.title || item.name || `Track ${idx + 1}`,
+      artist: item.artist || item.singer || "AD Music",
+      album: item.album || item.folder || "Singles",
+      language: item.language || "",
+      category: item.category || "",
+      audioUrl: item.audioUrl || item.url || item.streamUrl || item.downloadUrl || "",
+      coverUrl: item.coverUrl || item.thumbUrl || item.artwork || "",
+      fallbackList: Array.isArray(item.fallbackList) ? item.fallbackList : []
+    }));
+
+    state.serverReady = true;
+    applyLanguageAndCategoryFilter(false);
+    restoreLastPlayedTrack();
+  } catch (err) {
+    console.error("loadSongs error:", err);
+    renderLibrary();
+  }
+}
+
 function parseFolderTag(text) {
   const m = String(text || "").match(/\[([A-Za-z]{2})-([A-Za-z0-9]{2})\]/);
   return m ? { lang: TAG_LANG_MAP[m[1].toUpperCase()] || null, cat: TAG_CAT_MAP[m[2].toUpperCase()] || null } : null;
