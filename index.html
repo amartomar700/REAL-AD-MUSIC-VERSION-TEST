@@ -8,7 +8,6 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%2314b8a6'/><text x='50' y='64' font-size='44' font-weight='bold' text-anchor='middle' fill='%230b1315' font-family='sans-serif'>AD</text></svg>" />
   <link rel="stylesheet" href="style.css" />
 </head>
-  
 <body>
   <!-- AUTH SCREEN -->
   <div id="authScreen" class="auth-overlay hidden">
@@ -80,7 +79,19 @@
         localStorage.setItem("ad_music_offline_v1", JSON.stringify(window.AD_STATE.offlineIds || []));
       }
 
-     
+      function removeTopSyncStrip() {
+        const shell = document.getElementById("appShell");
+        if (!shell) return;
+        Array.from(shell.children).forEach(child => {
+          if (child.tagName === "HEADER" || child.id === "partialsMount") return;
+          const txt = (child.textContent || "").toLowerCase();
+          if (
+            txt.includes("syncing server") ||
+            (txt.includes("waiting") && (txt.includes("hindi") || txt.includes("all"))) ||
+            child.matches('[class*="sync"], [id*="sync"], .status-bar')
+          ) {
+            child.remove();
+          }
         });
       }
 
