@@ -1,1 +1,68 @@
 
+<link rel="stylesheet" href="./styles/player.css" />
+
+<section id="playerTab" class="tab-view active">
+  <div class="player-stage">
+    <div class="player-top-grid">
+      <div class="player-artwork-box">
+        <img
+          id="playerArtImg"
+          src="radio-thumbs/logo.png"
+          onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='logo.png';}"
+          alt="Now Playing Artwork"
+        />
+      </div>
+
+      <div class="player-side-stack">
+        <div class="side-pill-row">
+          <span class="side-dot"></span>
+          <span id="playerStatusBadge">WAITING</span>
+        </div>
+
+        <div class="side-pill-row">
+          <span class="side-globe">🌐</span>
+          <span id="playerCategoryPill">All • All</span>
+        </div>
+
+        <div class="mode-switch-box">
+          <button type="button" id="seg-music-btn" class="mode-seg-btn active">MUSIC</button>
+          <button type="button" id="seg-radio-btn" class="mode-seg-btn">RADIO</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="player-meta-banner">
+      <div id="playerTrackTitle" class="player-track-title">Select a Track or Radio Station</div>
+      <div id="playerTrackSub" class="player-track-sub">AD Music PWA</div>
+    </div>
+
+    <div class="player-volume-row">
+      <span id="boostVolMin" class="vol-edge-label">0%</span>
+      <input type="range" id="boostVolSlider" min="0" max="100" value="100" />
+      <span id="boostVolLabel" class="vol-edge-label">100%</span>
+    </div>
+
+    <div class="player-action-bar">
+      <button type="button" id="muteBtn" class="action-circle-btn" title="Mute">🔊</button>
+      <button type="button" id="repeatBtn" class="action-circle-btn" title="Repeat">🔁</button>
+      <button type="button" id="shuffleBtn" class="action-circle-btn" title="Shuffle">🔀</button>
+      <button type="button" id="favTrackBtn" class="action-circle-btn" title="Favorite">♥</button>
+      <button type="button" id="saveOfflineBtn" class="action-circle-btn" title="Offline">⬇</button>
+      <button type="button" id="queueBtn" class="action-circle-btn" title="Queue">⤴</button>
+    </div>
+
+    <div class="player-seek-row">
+      <span id="currentTimeLabel">0:00</span>
+      <input type="range" id="seekSlider" min="0" max="100" value="0" />
+      <span id="durationTimeLabel">0:00</span>
+    </div>
+
+    <div class="player-transport-bar">
+      <button type="button" id="rew10Btn" class="transport-step-btn">-10s</button>
+      <button type="button" id="prevBtn" class="transport-nav-btn" aria-label="Previous">⏮</button>
+      <button type="button" id="playPauseBtn" class="transport-main-play" aria-label="Play / Pause"></button>
+      <button type="button" id="nextBtn" class="transport-nav-btn" aria-label="Next">⏭</button>
+      <button type="button" id="fwd10Btn" class="transport-step-btn">+10s</button>
+    </div>
+  </div>
+</section>
