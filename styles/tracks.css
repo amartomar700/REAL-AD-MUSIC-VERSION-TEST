@@ -1,0 +1,173 @@
+/* Tracks-only styling — does not touch Player, EQ, Settings, or Radio */
+#tracksTab .tracks-panel {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 14px 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#tracksTab .tracks-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#tracksTab #trackSearchInput {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(56, 232, 255, 0.25);
+  background: rgba(15, 27, 45, 0.85);
+  color: #f1f5f9;
+  font-size: 14px;
+  outline: none;
+}
+
+#tracksTab #trackSearchInput:focus {
+  border-color: #00f5d4;
+  box-shadow: 0 0 12px rgba(0, 245, 212, 0.25);
+}
+
+#tracksTab #clearTrackSearchBtn,
+#tracksTab .tracks-clear-btn {
+  padding: 11px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(56, 232, 255, 0.28);
+  background: rgba(19, 34, 56, 0.92);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#tracksTab #clearTrackSearchBtn:hover,
+#tracksTab .tracks-clear-btn:hover {
+  border-color: #38e8ff;
+  color: #38e8ff;
+}
+
+#tracksTab .tracks-filter-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+#tracksTab .tracks-filter-btn {
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 232, 255, 0.22);
+  background: rgba(15, 27, 45, 0.85);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#tracksTab .tracks-filter-btn.active {
+  background: linear-gradient(135deg, #00f5d4, #0ea5e9);
+  border-color: transparent;
+  color: #061317;
+  box-shadow: 0 0 14px rgba(0, 245, 212, 0.32);
+}
+
+#tracksTab .tracks-list-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#tracksTab .album-row-card,
+#tracksTab .track-row-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(15, 27, 45, 0.86);
+  border: 1px solid rgba(56, 232, 255, 0.18);
+}
+
+#tracksTab .album-row-thumb,
+#tracksTab .track-row-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #0b1622;
+}
+
+#tracksTab .album-row-meta,
+#tracksTab .track-row-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+#tracksTab .album-row-title,
+#tracksTab .track-row-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#tracksTab .album-row-sub,
+#tracksTab .track-row-sub {
+  font-size: 12px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+#tracksTab .album-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#tracksTab .album-big-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  border: 1px solid rgba(56, 232, 255, 0.25);
+  font-size: 18px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+#tracksTab .album-like-btn {
+  background: rgba(244, 63, 94, 0.14);
+  color: #fda4af;
+}
+
+#tracksTab .album-like-btn.liked {
+  background: #e11d48;
+  color: #ffffff;
+}
+
+#tracksTab .album-play-btn,
+#tracksTab .track-row-play {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  border: none;
+  background: linear-gradient(135deg, #00f5d4, #38e8ff);
+  color: #061317;
+  font-size: 17px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+#tracksTab .loading-tracks-msg,
+#tracksTab .empty-state {
+  padding: 20px 12px;
+  color: #cbd5e1;
+  font-size: 14px;
+}
