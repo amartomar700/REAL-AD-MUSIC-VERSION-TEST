@@ -5,7 +5,7 @@
     <div class="tracks-search-bar">
       <input
         type="text"
-        id="trackSearchInput"
+        id="searchInput"
         placeholder="Search songs, artists, or albums..."
         autocomplete="off"
       />
@@ -13,10 +13,15 @@
     </div>
 
     <div class="tracks-filter-row">
-      <button type="button" class="tracks-filter-btn active" data-filter="all">All</button>
-      <button type="button" class="tracks-filter-btn" data-filter="albums">Albums</button>
-      <button type="button" class="tracks-filter-btn" data-filter="favorites">Favorites</button>
-      <button type="button" class="tracks-filter-btn" data-filter="offline">Offline</button>
+      <button type="button" class="tracks-filter-btn sub-tab active" data-sub="all">All</button>
+      <button type="button" class="tracks-filter-btn sub-tab" data-sub="albums">Albums</button>
+      <button type="button" class="tracks-filter-btn sub-tab" data-sub="favorites">Favorites</button>
+      <button type="button" class="tracks-filter-btn sub-tab" data-sub="offline">Offline</button>
+    </div>
+
+    <div id="albumBackBar" class="album-back-bar hidden">
+      <button type="button" id="backToAlbumsBtn" class="tracks-clear-btn">← Albums</button>
+      <span id="activeAlbumTitle"></span>
     </div>
 
     <div id="tracksListContainer" class="tracks-list-container">
