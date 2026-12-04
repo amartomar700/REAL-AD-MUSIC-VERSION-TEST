@@ -1,27 +1,24 @@
-<section id="tracksTab" class="tab-view scrollable-view">
-  <div class="search-wrap">
-    <input
-      type="search"
-      id="trackSearchInput"
-      placeholder="Search songs, artists, or albums..."
-      autocomplete="off"
-    />
-    <button type="button" id="clearTrackSearchBtn" class="btn-chip">Clear</button>
-  </div>
+<section id="tracksTab" class="tab-view">
+  <div class="tracks-panel">
+    <div class="tracks-search-bar">
+      <input
+        type="text"
+        id="trackSearchInput"
+        placeholder="Search songs, artists, or albums..."
+        autocomplete="off"
+      />
+      <button type="button" id="clearTrackSearchBtn" class="tracks-clear-btn">Clear</button>
+    </div>
 
-  <div class="sub-tabs" id="trackSubTabs">
-    <button type="button" class="sub-tab active" data-subtab="all">All</button>
-    <button type="button" class="sub-tab" data-subtab="albums">Albums</button>
-    <button type="button" class="sub-tab" data-subtab="favorites">Favorites</button>
-    <button type="button" class="sub-tab" data-subtab="offline">Offline</button>
-  </div>
+    <div class="tracks-filter-row">
+      <button type="button" class="tracks-filter-btn active" data-filter="all">All</button>
+      <button type="button" class="tracks-filter-btn" data-filter="albums">Albums</button>
+      <button type="button" class="tracks-filter-btn" data-filter="favorites">Favorites</button>
+      <button type="button" class="tracks-filter-btn" data-filter="offline">Offline</button>
+    </div>
 
-  <div id="albumBackBar" class="album-back-bar hidden">
-    <button type="button" id="backToAlbumsBtn" class="btn-chip">← Albums</button>
-    <span id="currentAlbumHeading" class="album-heading"></span>
-  </div>
-
-  <div id="trackListContainer" class="list-container">
-    <p class="muted">Loading tracks...</p>
+    <div id="tracksListContainer" class="tracks-list-container">
+      <div class="loading-tracks-msg">Loading tracks...</div>
+    </div>
   </div>
 </section>
