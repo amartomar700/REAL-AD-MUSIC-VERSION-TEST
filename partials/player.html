@@ -1,336 +1,65 @@
-<section id="playerTab" class="tab-view player-view active">
-  <style>
-    #playerTab.ad-u1-root {
-      width: 100%;
-      height: 100%;
-      padding: 8px 12px 16px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 10px;
-      overflow-y: auto;
-      overflow-x: hidden;
-      color: #ffffff;
-    }
-
-    #playerTab .ad-u1-top-split {
-      display: flex;
-      align-items: stretch;
-      justify-content: space-between;
-      gap: 12px;
-      width: 100%;
-    }
-
-    #playerTab .ad-u1-cover-card {
-      position: relative;
-      width: 54%;
-      min-width: 175px;
-      aspect-ratio: 3 / 4;
-      max-height: 295px;
-      border-radius: 22px;
-      padding: 3px;
-      background: linear-gradient(145deg, #22d3ee 0%, #a855f7 52%, #ec4899 100%);
-      box-shadow: 0 0 22px rgba(34, 211, 238, 0.25), 0 12px 28px rgba(0, 0, 0, 0.45);
-      flex-shrink: 0;
-    }
-
-    #playerTab .ad-u1-cover-inner {
-      width: 100%;
-      height: 100%;
-      border-radius: 19px;
-      background: linear-gradient(155deg, #5eead4 0%, #60a5fa 48%, #c084fc 78%, #f472b6 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      position: relative;
-    }
-
-    #playerTab .ad-u1-cover-inner img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    #playerTab .ad-u1-right-col {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-    }
-
-    #playerTab .ad-u1-pill-dark {
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      backdrop-filter: blur(12px);
-      border-radius: 999px;
-      padding: 7px 14px;
-      font-size: 11.5px;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      max-width: 100%;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    #playerTab .ad-u1-wait-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #facc15;
-      box-shadow: 0 0 10px rgba(250, 204, 21, 0.85);
-      flex-shrink: 0;
-    }
-
-    #playerTab .ad-u1-mode-box {
-      width: 100%;
-      max-width: 158px;
-      padding: 6px;
-      border-radius: 24px;
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      backdrop-filter: blur(14px);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    #playerTab .ad-u1-mode-btn {
-      width: 100%;
-      padding: 11px 10px;
-      border-radius: 18px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: #cbd5e1;
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: 0.4px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    #playerTab .ad-u1-mode-btn.active {
-      color: #ffffff;
-      background: linear-gradient(90deg, #2563eb 0%, #9333ea 100%);
-      border-color: rgba(255, 255, 255, 0.5);
-      box-shadow: 0 0 18px rgba(147, 51, 234, 0.65);
-    }
-
-    #playerTab .ad-u1-meta-box {
-      width: 100%;
-      padding: 12px 14px;
-      border-radius: 18px;
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      text-align: center;
-    }
-
-    #playerTab .ad-u1-title {
-      font-size: 16px;
-      font-weight: 800;
-      color: #ffffff;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    #playerTab .ad-u1-sub {
-      margin-top: 3px;
-      font-size: 12px;
-      color: #94a3b8;
-    }
-
-    #playerTab .ad-u1-vol-bar {
-      width: 100%;
-      padding: 10px 14px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    #playerTab .ad-u1-vol-bar input[type="range"] {
-      flex: 1;
-      accent-color: #22d3ee;
-      cursor: pointer;
-    }
-
-    #playerTab .ad-u1-actions {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      padding: 2px 2px;
-    }
-
-    #playerTab .ad-u1-icon-btn {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      color: #e2e8f0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 14px;
-      cursor: pointer;
-      transition: transform 0.14s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    #playerTab .ad-u1-icon-btn:active {
-      transform: scale(0.92);
-      border-color: #22d3ee;
-      box-shadow: 0 0 12px rgba(34, 211, 238, 0.5);
-    }
-
-    #playerTab .ad-u1-seek-wrap {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 11.5px;
-      font-weight: 600;
-      color: #cbd5e1;
-    }
-
-    #playerTab .ad-u1-seek-wrap input[type="range"] {
-      flex: 1;
-      accent-color: #22d3ee;
-      cursor: pointer;
-    }
-
-    #playerTab .ad-u1-transport {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding-top: 2px;
-    }
-
-    #playerTab .ad-u1-skip {
-      padding: 10px 16px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      color: #f8fafc;
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    #playerTab .ad-u1-step {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      color: #f8fafc;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    #playerTab .ad-u1-play {
-      width: 64px;
-      height: 64px;
-      border-radius: 50%;
-      border: 2px solid #22d3ee;
-      background: radial-gradient(circle at 35% 30%, #3b82f6, #1e1b4b);
-      color: #ffffff;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 20px;
-      cursor: pointer;
-      box-shadow: 0 0 22px rgba(34, 211, 238, 0.55);
-    }
-  </style>
-
-  <div class="ad-u1-root">
-    <!-- Left Cover Card + Right Status/Mode Stack -->
-    <div class="ad-u1-top-split">
-      <div class="ad-u1-cover-card">
-        <div class="ad-u1-cover-inner">
-          <img
-            id="coverImg"
-            src="thumb/logo.png"
-            alt="AD Music Cover"
-            onerror="if(this.src.indexOf('logo.png')!==-1 && !this.dataset.fb){this.dataset.fb='1';this.src='logo.png';}else{this.style.display='none';}"
-          />
-        </div>
+<section id="playerTab" class="tab-view active">
+  <div class="player-stage">
+    <div class="player-top-grid">
+      <div class="player-artwork-box">
+        <img
+          id="playerArtImg"
+          src="radio-thumbs/logo.png"
+          onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='logo.png';}"
+          alt="Now Playing Artwork"
+        />
       </div>
 
-      <div class="ad-u1-right-col">
-        <div class="ad-u1-pill-dark">
-          <span class="ad-u1-wait-dot"></span>
-          <span id="playerStatusText" style="color:#facc15;">WAITING</span>
+      <div class="player-side-stack">
+        <div class="side-pill-row">
+          <span class="side-dot"></span>
+          <span id="playerStatusBadge">WAITING</span>
         </div>
 
-        <div class="ad-u1-pill-dark" id="playerStreamMeta">
-          <span>🌐 All • All</span>
+        <div class="side-pill-row">
+          <span class="side-globe">🌐</span>
+          <span id="playerCategoryPill">All • All</span>
         </div>
 
-        <div class="ad-u1-mode-box">
-          <button type="button" class="ad-u1-mode-btn active" id="seg-music-btn">MUSIC</button>
-          <button type="button" class="ad-u1-mode-btn" id="seg-radio-btn">RADIO</button>
+        <div class="mode-switch-box">
+          <button type="button" id="seg-music-btn" class="mode-seg-btn active">MUSIC</button>
+          <button type="button" id="seg-radio-btn" class="mode-seg-btn">RADIO</button>
         </div>
       </div>
     </div>
 
-    <!-- Track Title Card -->
-    <div class="ad-u1-meta-box">
-      <div class="ad-u1-title" id="trackTitle">Select a Track or Radio Station</div>
-      <div class="ad-u1-sub" id="trackArtist">AD Music PWA</div>
+    <div class="player-meta-banner">
+      <div id="playerTrackTitle" class="player-track-title">Select a Track or Radio Station</div>
+      <div id="playerTrackSub" class="player-track-sub">AD Music PWA</div>
     </div>
 
-    <!-- Volume / Boost Bar -->
-    <div class="ad-u1-vol-bar">
-      <span style="color:#22d3ee;">0%</span>
-      <input type="range" id="boostVolSlider" min="0" max="200" value="100" />
-      <span id="boostVolLabel" style="color:#22d3ee;min-width:38px;text-align:right;">100%</span>
+    <div class="player-volume-row">
+      <span id="boostVolMin" class="vol-edge-label">0%</span>
+      <input type="range" id="boostVolSlider" min="0" max="100" value="100" />
+      <span id="boostVolLabel" class="vol-edge-label">100%</span>
     </div>
 
-    <!-- 6 Action Buttons -->
-    <div class="ad-u1-actions">
-      <button type="button" class="ad-u1-icon-btn" id="volToggleBtn" title="Mute / Volume">🔊</button>
-      <button type="button" class="ad-u1-icon-btn" id="repeatBtn" title="Repeat">🔁</button>
-      <button type="button" class="ad-u1-icon-btn" id="shuffleBtn" title="Shuffle">🔀</button>
-      <button type="button" class="ad-u1-icon-btn" id="favBtn" title="Favorite">♥</button>
-      <button type="button" class="ad-u1-icon-btn" id="offlineSaveBtn" title="Download / Offline">⬇</button>
-      <button type="button" class="ad-u1-icon-btn" id="share-track-btn" title="Share">⤴</button>
+    <div class="player-action-bar">
+      <button type="button" id="muteBtn" class="action-circle-btn" title="Mute">🔊</button>
+      <button type="button" id="repeatBtn" class="action-circle-btn" title="Repeat">🔁</button>
+      <button type="button" id="shuffleBtn" class="action-circle-btn" title="Shuffle">🔀</button>
+      <button type="button" id="favTrackBtn" class="action-circle-btn" title="Favorite">♥</button>
+      <button type="button" id="saveOfflineBtn" class="action-circle-btn" title="Offline">⬇</button>
+      <button type="button" id="queueBtn" class="action-circle-btn" title="Queue">⤴</button>
     </div>
 
-    <!-- Seek Timeline -->
-    <div class="ad-u1-seek-wrap">
-      <span id="currTime">0:00</span>
+    <div class="player-seek-row">
+      <span id="currentTimeLabel">0:00</span>
       <input type="range" id="seekSlider" min="0" max="100" value="0" />
-      <span id="totalTime">0:00</span>
+      <span id="durationTimeLabel">0:00</span>
     </div>
 
-    <!-- Transport Row -->
-    <div class="ad-u1-transport">
-      <button type="button" class="ad-u1-skip" id="rew10Btn">-10s</button>
-      <button type="button" class="ad-u1-step" id="prevBtn" title="Previous">⏮</button>
-      <button type="button" class="ad-u1-play" id="playPauseBtn" title="Play / Pause">▶</button>
-      <button type="button" class="ad-u1-step" id="nextBtn" title="Next">⏭</button>
-      <button type="button" class="ad-u1-skip" id="fwd10Btn">+10s</button>
+    <div class="player-transport-bar">
+      <button type="button" id="rew10Btn" class="transport-step-btn">-10s</button>
+      <button type="button" id="prevBtn" class="transport-nav-btn" aria-label="Previous">⏮</button>
+      <button type="button" id="playPauseBtn" class="transport-main-play" aria-label="Play / Pause"></button>
+      <button type="button" id="nextBtn" class="transport-nav-btn" aria-label="Next">⏭</button>
+      <button type="button" id="fwd10Btn" class="transport-step-btn">+10s</button>
     </div>
   </div>
 </section>
