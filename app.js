@@ -309,41 +309,92 @@ function jsonpRequest(url) {
 }
 
 /* ==================== LIBRARY LOADER, FILTERS & RENDER ==================== */
-async function loadSongs() {
+function saveSongsCacheSafely(songs) {
+  Object.keys(localStorage).forEach(k => {
+    if (k.startsWith("admusic_cached_songs_")) localStorage.removeItem(k);
+  });
+  const compact = songs.map(s => ({
+    id: s.id,
+    title: s.title,
+    artist: s.artist,
+    album: cleanAlbumName(s.album),
+    category: s.category,
+    language: s.language,
+    sourceType: s.sourceType,
+    fileId: s.fileId,
+    audioUrl: s.sourceType === "CLOUD" ? s.audioUrl : "",
+    coverUrl: s.coverUrl
+  }));
   try {
-    const params = new URLSearchParams({
-      action: "getSongs",
-      userId: state.user?.id || "",
-      email: state.user?.email || "",
-      deviceId: state.deviceId || getDeviceId()
+    localStorage.setItem("admusic_songs_meta", JSON.stringify(compact));
+  } catch (_) {}
+}
+
+async function loadSongs() {
+  if (typeof setServerStatus === "function") setServerStatus("WAITING");
+
+  const cached = localStorage.getItem("admusic_songs_meta");
+  if (cached) {
+    try {
+      state.allSongs = JSON.parse(cached);
+      applyLanguageAndCategoryFilter(false);
+    } catch (_) {}
+  }
+
+  try {
+    const url = `${GAS_WEBAPP_URL}?action=getLibrary&email=${encodeURIComponent(state.user.email)}&deviceId=${encodeURIComponent(state.deviceId)}`;
+    const data = await jsonpRequest(url);
+    if (!data.ok) {
+      if (data.error === "DEVICE_MISMATCH") {
+        alert("Yeh account kisi aur device par login ho gaya hai.");
+        if (typeof signOut === "function") signOut();
+      } else if (data.error && data.error.includes("Unauthorized")) {
+        if (typeof signOut === "function") signOut();
+      }
+      return;
+    }
+
+    if (data.broadcast) {
+      state.broadcast = data.broadcast;
+      localStorage.setItem("admusic_last_broadcast", JSON.stringify(data.broadcast));
+      if (typeof updateBroadcastRedDot === "function") updateBroadcastRedDot();
+    }
+
+    state.allSongs = (data.songs || []).map(s => {
+      const meta = `${s.album || ""} ${s.category || ""} ${s.title || ""}`;
+      return {
+        ...s,
+        language: detectLanguage(meta),
+        category: detectCategory(meta)
+      };
     });
-    const res = await jsonpRequest(`${GAS_WEBAPP_URL}?${params.toString()}`);
-    const list = Array.isArray(res)
-      ? res
-      : Array.isArray(res?.songs)
-        ? res.songs
-        : Array.isArray(res?.data)
-          ? res.data
-          : [];
 
-    state.allSongs = list.map((item, idx) => ({
-      id: item.id || item.songId || item.fileId || `song_${idx + 1}`,
-      title: item.title || item.name || `Track ${idx + 1}`,
-      artist: item.artist || item.singer || "AD Music",
-      album: item.album || item.folder || "Singles",
-      language: item.language || "",
-      category: item.category || "",
-      audioUrl: item.audioUrl || item.url || item.streamUrl || item.downloadUrl || "",
-      coverUrl: item.coverUrl || item.thumbUrl || item.artwork || "",
-      fallbackList: Array.isArray(item.fallbackList) ? item.fallbackList : []
-    }));
+    if (Array.isArray(data.radios) && data.radios.length > 0) {
+      const sheetRadios = data.radios.filter(r => r.active !== false);
+      const sheetUrls = new Set(sheetRadios.map(r => (r.streamUrl || r.url || "").trim()));
+      const extraDefaults = (typeof DEFAULT_RADIOS !== "undefined" ? DEFAULT_RADIOS : []).filter(
+        d => !sheetUrls.has((d.streamUrl || "").trim())
+      );
+      state.radios = [...sheetRadios, ...extraDefaults];
+    }
 
+    saveSongsCacheSafely(state.allSongs);
     state.serverReady = true;
-    applyLanguageAndCategoryFilter(false);
-    restoreLastPlayedTrack();
-  } catch (err) {
-    console.error("loadSongs error:", err);
-    renderLibrary();
+    if (typeof setServerStatus === "function") setServerStatus("READY");
+
+    const isFirstTime = !localStorage.getItem("admusic_pref_done");
+    applyLanguageAndCategoryFilter(isFirstTime);
+    if (!isFirstTime) restoreLastPlayedTrack();
+    if (state.user.role === "ADMIN" && typeof loadAdminData === "function") loadAdminData();
+  } catch (_) {
+    if (state.allSongs.length) {
+      state.serverReady = true;
+      if (typeof setServerStatus === "function") setServerStatus("READY");
+      const isFirstTime = !localStorage.getItem("admusic_pref_done");
+      applyLanguageAndCategoryFilter(isFirstTime);
+    } else {
+      renderLibrary();
+    }
   }
 }
 
