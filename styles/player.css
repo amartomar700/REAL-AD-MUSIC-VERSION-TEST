@@ -1,4 +1,4 @@
-/* Player-only layout & styling — does not alter other tabs */
+/* Exact Player layout matching player.jpg */
 #playerTab .player-stage {
   max-width: 520px;
   margin: 0 auto;
@@ -88,7 +88,6 @@
   box-shadow: 0 0 16px rgba(0, 245, 212, 0.35);
 }
 
-/* Track info shifted up */
 #playerTab .player-meta-banner {
   margin-top: 2px;
   padding: 12px 16px;
@@ -110,7 +109,6 @@
   color: #94a3b8;
 }
 
-/* Spacing between volume, action, seek & transport controls */
 #playerTab .player-volume-row,
 #playerTab .player-seek-row {
   display: grid;
@@ -236,3 +234,4 @@
   font-weight: 900;
   color: #061317;
 }
+```[cite: 5]
