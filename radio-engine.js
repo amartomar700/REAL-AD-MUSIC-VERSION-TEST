@@ -4,6 +4,7 @@
  * 1. Default 36 Radio Stations with ./radio-thumbs/... paths
  * 2. Favorite radio stations pinned to top + search & hide/restore controls
  * 3. Radio stream playback, status badges & auto-skip on stream failure
+ * 4. Strict mode isolation via stopRadioEngine()
  */
 
 const DEFAULT_RADIOS = [
@@ -58,6 +59,22 @@ const DEFAULT_RADIOS = [
     if (typeof state.radioIndex !== "number") state.radioIndex = -1;
     if (typeof state.radioSkipCount !== "number") state.radioSkipCount = 0;
     return state;
+  }
+
+  function stopRadioEngine() {
+    clearTimeout(window._radioLoadTimer);
+    if (typeof radioAudio !== "undefined" && radioAudio) {
+      try {
+        radioAudio.pause();
+        radioAudio.removeAttribute("src");
+        radioAudio.load();
+      } catch (_) {}
+    }
+    const s = ensureRadioState();
+    if (s) {
+      s.isRadioMode = false;
+      s.radioIndex = -1;
+    }
   }
 
   function setRadioStatusBadge(status, subText = "") {
@@ -141,6 +158,7 @@ const DEFAULT_RADIOS = [
       if (!currentRad || (currentRad.id || currentRad.name) === radId) {
         if (activeList.length > 0) playRadioAtIndex(0);
         else {
+          stopRadioEngine();
           if (typeof hardStopRadio === "function") hardStopRadio();
           s.isRadioMode = false;
           if (typeof syncPlayerModeControls === "function") syncPlayerModeControls(false);
@@ -237,6 +255,16 @@ const DEFAULT_RADIOS = [
     const list = getVisibleRadios();
     if (!s || !list.length || typeof radioAudio === "undefined") return;
 
+    if (typeof window.haltAllPlaybackModes === "function") {
+      window.haltAllPlaybackModes("radio");
+    }
+    if (window.AD_STATE) {
+      window.AD_STATE.mode = "radio";
+      window.AD_STATE.currentTrack = null;
+      window.AD_STATE.currentPodcast = null;
+      window.AD_STATE.currentBook = null;
+    }
+
     s.playToken = (s.playToken || 0) + 1;
     const token = s.playToken;
     if (!isAutoSkip) s.radioSkipCount = 0;
@@ -303,6 +331,7 @@ const DEFAULT_RADIOS = [
     try {
       await radioAudio.play();
       if (token !== s.playToken || !s.isRadioMode) {
+        stopRadioEngine();
         if (typeof hardStopRadio === "function") hardStopRadio();
         return;
       }
@@ -371,6 +400,7 @@ const DEFAULT_RADIOS = [
   }
 
   window.DEFAULT_RADIOS = DEFAULT_RADIOS;
+  window.stopRadioEngine = stopRadioEngine;
   window.setRadioStatusBadge = setRadioStatusBadge;
   window.syncModeSwitchUI = syncModeSwitchUI;
   window.getVisibleRadios = getVisibleRadios;
