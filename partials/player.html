@@ -1,3 +1,4 @@
+
 <link rel="stylesheet" href="./styles/player.css" />
 
 <section id="playerTab" class="tab-view active">
@@ -11,8 +12,7 @@
           alt="Now Playing Artwork"
         />
       </div>
-
-      <div class="player-side-stack">
+ <div class="player-side-stack">
         <div class="side-pill-row">
           <span class="side-dot"></span>
           <span id="playerStatusBadge">WAITING</span>
@@ -22,12 +22,9 @@
           <span class="side-globe">🌐</span>
           <span id="playerCategoryPill">All • All</span>
         </div>
-
-        <div class="mode-switch-box mode-switch-4" role="group" aria-label="Playback Modes">
-          <button type="button" id="seg-music-btn" class="mode-seg-btn active" data-mode-btn="music">MUSIC</button>
-          <button type="button" id="seg-radio-btn" class="mode-seg-btn" data-mode-btn="radio">RADIO</button>
-          <button type="button" id="seg-podcast-btn" class="mode-seg-btn" data-mode-btn="podcast">PODCAST</button>
-          <button type="button" id="seg-book-btn" class="mode-seg-btn" data-mode-btn="book">BOOK</button>
+             <div class="mode-switch-box">
+          <button type="button" id="seg-music-btn" class="mode-seg-btn active">MUSIC</button>
+          <button type="button" id="seg-radio-btn" class="mode-seg-btn">RADIO</button>
         </div>
       </div>
     </div>
@@ -39,15 +36,15 @@
 
     <div class="player-volume-row">
       <span id="boostVolMin" class="vol-edge-label">0%</span>
-      <input type="range" id="boostVolSlider" min="0" max="200" value="100" aria-label="Volume 0 to 200 percent" />
+      <input type="range" id="boostVolSlider" min="0" max="100" value="100" />
       <span id="boostVolLabel" class="vol-edge-label">100%</span>
     </div>
 
     <div class="player-action-bar">
-      <button type="button" id="muteBtn" class="action-circle-btn" title="Mute / Unmute" aria-pressed="false">🔊</button>
-      <button type="button" id="repeatBtn" class="action-circle-btn" data-repeat-state="off" title="Repeat: Off / One / Album">🔁</button>
-      <button type="button" id="shuffleBtn" class="action-circle-btn" aria-pressed="false" title="Shuffle">🔀</button>
-      <button type="button" id="favTrackBtn" class="action-circle-btn" aria-pressed="false" title="Like">♥</button>
+      <button type="button" id="muteBtn" class="action-circle-btn" title="Mute">🔊</button>
+      <button type="button" id="repeatBtn" class="action-circle-btn" title="Repeat">🔁</button>
+      <button type="button" id="shuffleBtn" class="action-circle-btn" title="Shuffle">🔀</button>
+      <button type="button" id="favTrackBtn" class="action-circle-btn" title="Favorite">♥</button>
       <button type="button" id="saveOfflineBtn" class="action-circle-btn" title="Offline">⬇</button>
       <button type="button" id="queueBtn" class="action-circle-btn" title="Queue">⤴</button>
     </div>
