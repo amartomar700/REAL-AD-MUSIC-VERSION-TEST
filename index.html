@@ -47,20 +47,49 @@
     (function () {
       const AD_LOGO_SRC = "radio-thumbs/logo.png";
 
-      window.AD_STATE = window.AD_STATE || {
-        tracks: [],
-        stations: [],
-        view: "all",
-        search: "",
-        activeAlbum: null,
-        queue: [],
-        queueIndex: -1,
-        currentTrack: null,
-        currentStation: null,
-        mode: "music",
-        favorites: JSON.parse(localStorage.getItem("ad_music_favs_v1") || "[]"),
-        offlineIds: JSON.parse(localStorage.getItem("ad_music_offline_v1") || "[]")
-      };
+      // Strict Mode Isolation helper: halts active audio/engines before switching modes
+      function haltAllPlaybackModes(exceptMode) {
+        const audio = getAudioEl();
+        if (exceptMode !== "music" && exceptMode !== "podcast" && exceptMode !== "book") {
+          try {
+            audio.pause();
+          } catch (_) {}
+        }
+        if (exceptMode !== "radio" && typeof window.stopRadioEngine === "function") {
+          try {
+            window.stopRadioEngine();
+          } catch (_) {}
+        }
+      }
+
+      window.haltAllPlaybackModes = haltAllPlaybackModes;
+
+      window.AD_STATE = Object.assign(
+        {
+          tracks: [],
+          stations: [],
+          podcasts: [],
+          books: [],
+          view: "all",
+          category: "all",
+          search: "",
+          activeAlbum: null,
+          queue: [],
+          queueIndex: -1,
+          currentTrack: null,
+          currentStation: null,
+          currentPodcast: null,
+          currentBook: null,
+          repeatMode: "off", // "off" | "one" | "all"
+          shuffle: false,
+          muted: false,
+          volumePercent: 100,
+          mode: "music", // "music" | "radio" | "podcast" | "book"
+          favorites: JSON.parse(localStorage.getItem("ad_music_favs_v1") || "[]"),
+          offlineIds: JSON.parse(localStorage.getItem("ad_music_offline_v1") || "[]")
+        },
+        window.AD_STATE || {}
+      );
 
       function getAudioEl() {
         let audio = document.querySelector("audio");
@@ -126,7 +155,25 @@
         icon.textContent = isPlaying ? "❚❚" : "▶";
       }
 
-      function updatePlayerArtworkAndTitle(title, subtitle, artUrl, isRadio) {
+      function syncModeButtonsUI(activeMode) {
+        document.querySelectorAll("[data-mode-btn]").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.modeBtn === activeMode);
+        });
+        document.querySelectorAll("#seg-music-btn").forEach(b => {
+          b.classList.toggle("active", activeMode === "music");
+        });
+        document.querySelectorAll("#seg-radio-btn").forEach(b => {
+          b.classList.toggle("active", activeMode === "radio");
+        });
+        document.querySelectorAll("#seg-podcast-btn").forEach(b => {
+          b.classList.toggle("active", activeMode === "podcast");
+        });
+        document.querySelectorAll("#seg-book-btn").forEach(b => {
+          b.classList.toggle("active", activeMode === "book");
+        });
+      }
+
+      function updatePlayerArtworkAndTitle(title, subtitle, artUrl, modeLabel) {
         const artImg = document.getElementById("playerArtImg");
         const titleEl = document.getElementById("playerTrackTitle");
         const subEl = document.getElementById("playerTrackSub");
@@ -135,8 +182,15 @@
 
         if (titleEl && title) titleEl.textContent = title;
         if (subEl && subtitle) subEl.textContent = subtitle;
-        if (badgeEl) badgeEl.textContent = isRadio ? "LIVE" : (getAudioEl().paused ? "WAITING" : "PLAYING");
-        if (catEl) catEl.textContent = isRadio ? "Radio • Live" : "All • All";
+        if (badgeEl) {
+          badgeEl.textContent = modeLabel === "radio" ? "LIVE" : (getAudioEl().paused ? "WAITING" : "PLAYING");
+        }
+        if (catEl) {
+          if (modeLabel === "radio") catEl.textContent = "Radio • Live";
+          else if (modeLabel === "podcast") catEl.textContent = "Podcast • Drive";
+          else if (modeLabel === "book") catEl.textContent = "Online Book • Chapters";
+          else catEl.textContent = window.AD_STATE.category === "all" ? "All • All" : window.AD_STATE.category;
+        }
 
         if (artImg) {
           const nextSrc = (artUrl && String(artUrl).trim()) || AD_LOGO_SRC;
@@ -153,10 +207,10 @@
         syncPlayButtonLogo();
       }
 
-      function normalizeTrack(raw, idx) {
+      function normalizeTrack(raw, idx, defaultAlbum) {
         const title = raw.title || raw.name || raw.trackName || `Track ${idx + 1}`;
-        const artist = raw.artist || raw.singer || "AD Music";
-        const album = raw.album || raw.folder || raw.folderName || "General";
+        const artist = raw.artist || raw.singer || raw.author || "AD Music";
+        const album = raw.album || raw.bookTitle || raw.folder || raw.folderName || defaultAlbum || "General";
         const url = raw.url || raw.audioUrl || raw.streamUrl || raw.src || raw.link || "";
         const artwork =
           raw.artwork ||
@@ -188,7 +242,7 @@
         ];
         for (const arr of candidates) {
           if (Array.isArray(arr) && arr.length > 0) {
-            window.AD_STATE.tracks = arr.map(normalizeTrack);
+            window.AD_STATE.tracks = arr.map((item, i) => normalizeTrack(item, i, "General"));
             break;
           }
         }
@@ -205,53 +259,73 @@
             break;
           }
         }
+
+        if (Array.isArray(window.podcastTracks) && window.podcastTracks.length > 0) {
+          window.AD_STATE.podcasts = window.podcastTracks.map((item, i) => normalizeTrack(item, i, "Podcast"));
+        }
+        if (Array.isArray(window.bookChapters) && window.bookChapters.length > 0) {
+          window.AD_STATE.books = window.bookChapters.map((item, i) => normalizeTrack(item, i, "Online Book"));
+        }
       }
 
-      function playTrackFromList(track, list, explicitAlbumName) {
-        if (!track) return;
-        const activeList = Array.isArray(list) && list.length > 0 ? list : [track];
-        const foundIdx = activeList.findIndex(item => item.id === track.id);
+      function playFromIsolatedMode(item, list, modeType, explicitAlbumName) {
+        if (!item) return;
+        haltAllPlaybackModes(modeType);
 
-        window.AD_STATE.mode = "music";
+        const activeList = Array.isArray(list) && list.length > 0 ? list : [item];
+        const foundIdx = activeList.findIndex(x => x.id === item.id);
+
+        window.AD_STATE.mode = modeType;
         window.AD_STATE.currentStation = null;
-        window.AD_STATE.currentTrack = track;
+        window.AD_STATE.currentTrack = modeType === "music" ? item : null;
+        window.AD_STATE.currentPodcast = modeType === "podcast" ? item : null;
+        window.AD_STATE.currentBook = modeType === "book" ? item : null;
         window.AD_STATE.queue = activeList;
         window.AD_STATE.queueIndex = foundIdx >= 0 ? foundIdx : 0;
+
         if (explicitAlbumName) {
           window.AD_STATE.activeAlbum = explicitAlbumName;
         }
 
-        document.querySelectorAll("#seg-music-btn").forEach(b => b.classList.add("active"));
-        document.querySelectorAll("#seg-radio-btn").forEach(b => b.classList.remove("active"));
-
+        syncModeButtonsUI(modeType);
         updatePlayerArtworkAndTitle(
-          track.title,
-          `${track.artist} • ${track.album}`,
-          track.artwork,
-          false
+          item.title,
+          `${item.artist} • ${item.album}`,
+          item.artwork,
+          modeType
         );
 
         const audio = getAudioEl();
-        if (track.url) {
-          audio.src = track.url;
+        if (item.url) {
+          audio.src = item.url;
           audio.play().then(syncPlayButtonLogo).catch(() => {});
+        } else if (modeType === "podcast" && typeof window.playPodcastEpisode === "function") {
+          window.playPodcastEpisode(item.raw || item);
+        } else if (modeType === "book" && typeof window.playBookChapter === "function") {
+          window.playBookChapter(item.raw || item);
         } else if (typeof window.playTrack === "function") {
           try {
-            window.playTrack(track.raw || track);
+            window.playTrack(item.raw || item);
           } catch (_) {}
         }
       }
 
+      function playTrackFromList(track, list, explicitAlbumName) {
+        playFromIsolatedMode(track, list, "music", explicitAlbumName);
+      }
+
       function playStationItem(station) {
         if (!station) return;
+        haltAllPlaybackModes("radio");
+
         window.AD_STATE.mode = "radio";
         window.AD_STATE.currentTrack = null;
+        window.AD_STATE.currentPodcast = null;
+        window.AD_STATE.currentBook = null;
         window.AD_STATE.currentStation = station;
 
-        document.querySelectorAll("#seg-radio-btn").forEach(b => b.classList.add("active"));
-        document.querySelectorAll("#seg-music-btn").forEach(b => b.classList.remove("active"));
-
-        updatePlayerArtworkAndTitle(station.name, station.sub, station.artwork, true);
+        syncModeButtonsUI("radio");
+        updatePlayerArtworkAndTitle(station.name, station.sub, station.artwork, "radio");
 
         const audio = getAudioEl();
         if (station.url) {
@@ -280,18 +354,49 @@
         return false;
       };
 
+      function getNextIndexForCurrentQueue(step) {
+        const q = window.AD_STATE.queue || [];
+        if (!q.length) return -1;
+        if (window.AD_STATE.shuffle && q.length > 1) {
+          let randIdx = Math.floor(Math.random() * q.length);
+          if (randIdx === window.AD_STATE.queueIndex) {
+            randIdx = (randIdx + 1) % q.length;
+          }
+          return randIdx;
+        }
+        return (window.AD_STATE.queueIndex + step + q.length) % q.length;
+      }
+
       window.playNextTrack = function () {
+        const mode = window.AD_STATE.mode || "music";
+        if (mode === "podcast" && typeof window.nextPodcastEpisode === "function") {
+          return window.nextPodcastEpisode();
+        }
+        if (mode === "book" && typeof window.nextBookChapter === "function") {
+          return window.nextBookChapter();
+        }
         const q = window.AD_STATE.queue || [];
         if (!q.length) return;
-        const nextIdx = (window.AD_STATE.queueIndex + 1) % q.length;
-        playTrackFromList(q[nextIdx], q, window.AD_STATE.activeAlbum);
+        const nextIdx = getNextIndexForCurrentQueue(1);
+        if (nextIdx >= 0) {
+          playFromIsolatedMode(q[nextIdx], q, mode, window.AD_STATE.activeAlbum);
+        }
       };
 
       window.playPrevTrack = function () {
+        const mode = window.AD_STATE.mode || "music";
+        if (mode === "podcast" && typeof window.prevPodcastEpisode === "function") {
+          return window.prevPodcastEpisode();
+        }
+        if (mode === "book" && typeof window.prevBookChapter === "function") {
+          return window.prevBookChapter();
+        }
         const q = window.AD_STATE.queue || [];
         if (!q.length) return;
-        const prevIdx = (window.AD_STATE.queueIndex - 1 + q.length) % q.length;
-        playTrackFromList(q[prevIdx], q, window.AD_STATE.activeAlbum);
+        const prevIdx = getNextIndexForCurrentQueue(-1);
+        if (prevIdx >= 0) {
+          playFromIsolatedMode(q[prevIdx], q, mode, window.AD_STATE.activeAlbum);
+        }
       };
 
       function buildAlbums() {
@@ -442,7 +547,18 @@
         audio.addEventListener("play", syncPlayButtonLogo);
         audio.addEventListener("pause", syncPlayButtonLogo);
         audio.addEventListener("ended", () => {
-          if (window.AD_STATE.mode === "music") {
+          const rep = window.AD_STATE.repeatMode || "off";
+          if (rep === "one") {
+            audio.currentTime = 0;
+            audio.play().then(syncPlayButtonLogo).catch(() => {});
+            return;
+          }
+          if (window.AD_STATE.mode !== "radio") {
+            const q = window.AD_STATE.queue || [];
+            if (rep === "off" && window.AD_STATE.queueIndex >= q.length - 1 && !window.AD_STATE.shuffle) {
+              syncPlayButtonLogo();
+              return;
+            }
             window.playNextTrack();
           } else {
             syncPlayButtonLogo();
@@ -500,29 +616,40 @@
             return;
           }
 
-          const musicBtn = e.target.closest("#seg-music-btn");
-          if (musicBtn) {
-            window.AD_STATE.mode = "music";
-            document.querySelectorAll("#seg-music-btn").forEach(b => b.classList.add("active"));
-            document.querySelectorAll("#seg-radio-btn").forEach(b => b.classList.remove("active"));
-            if (window.AD_STATE.currentTrack) {
-              updatePlayerArtworkAndTitle(
-                window.AD_STATE.currentTrack.title,
-                `${window.AD_STATE.currentTrack.artist} • ${window.AD_STATE.currentTrack.album}`,
-                window.AD_STATE.currentTrack.artwork,
-                false
-              );
-            } else {
-              updatePlayerArtworkAndTitle("Select a Track or Radio Station", "AD Music PWA", AD_LOGO_SRC, false);
-            }
-            return;
-          }
+          const modeBtn = e.target.closest("[data-mode-btn], #seg-music-btn, #seg-radio-btn, #seg-podcast-btn, #seg-book-btn");
+          if (modeBtn) {
+            const targetMode =
+              modeBtn.dataset.modeBtn ||
+              (modeBtn.id === "seg-radio-btn"
+                ? "radio"
+                : modeBtn.id === "seg-podcast-btn"
+                ? "podcast"
+                : modeBtn.id === "seg-book-btn"
+                ? "book"
+                : "music");
 
-          const radioBtn = e.target.closest("#seg-radio-btn");
-          if (radioBtn) {
-            document.querySelectorAll("#seg-radio-btn").forEach(b => b.classList.add("active"));
-            document.querySelectorAll("#seg-music-btn").forEach(b => b.classList.remove("active"));
-            window.playFirstRadioStation();
+            haltAllPlaybackModes(targetMode);
+            window.AD_STATE.mode = targetMode;
+            syncModeButtonsUI(targetMode);
+
+            if (targetMode === "radio") {
+              window.playFirstRadioStation();
+            } else if (targetMode === "podcast" && typeof window.activatePodcastMode === "function") {
+              window.activatePodcastMode();
+            } else if (targetMode === "book" && typeof window.activateBookMode === "function") {
+              window.activateBookMode();
+            } else {
+              if (window.AD_STATE.currentTrack) {
+                updatePlayerArtworkAndTitle(
+                  window.AD_STATE.currentTrack.title,
+                  `${window.AD_STATE.currentTrack.artist} • ${window.AD_STATE.currentTrack.album}`,
+                  window.AD_STATE.currentTrack.artwork,
+                  "music"
+                );
+              } else {
+                updatePlayerArtworkAndTitle("Select a Track or Radio Station", "AD Music PWA", AD_LOGO_SRC, "music");
+              }
+            }
             return;
           }
 
@@ -540,11 +667,20 @@
           const playPauseBtn = e.target.closest("#playPauseBtn");
           if (playPauseBtn) {
             const a = getAudioEl();
+            const mode = window.AD_STATE.mode || "music";
             if (a.src) {
-              if (a.paused) a.play().catch(() => {});
-              else a.pause();
-            } else if (window.AD_STATE.mode === "radio") {
+              if (a.paused) {
+                haltAllPlaybackModes(mode);
+                a.play().catch(() => {});
+              } else {
+                a.pause();
+              }
+            } else if (mode === "radio") {
               window.playFirstRadioStation();
+            } else if (mode === "podcast" && typeof window.activatePodcastMode === "function") {
+              window.activatePodcastMode(true);
+            } else if (mode === "book" && typeof window.activateBookMode === "function") {
+              window.activateBookMode(true);
             } else {
               collectCatalogFromGlobals();
               if (window.AD_STATE.tracks.length > 0) {
@@ -578,13 +714,18 @@
             window.renderTracks();
           } else if (e.target?.id === "boostVolSlider") {
             const val = Number(e.target.value);
+            window.AD_STATE.volumePercent = val;
             const lbl = document.getElementById("boostVolLabel");
             if (lbl) {
               lbl.textContent = `${val}%`;
               lbl.style.color = val > 100 ? "#ff4766" : "#22d3ee";
             }
-            getAudioEl().volume = Math.min(1, Math.max(0, val / 100));
-            if (window.gainNode) window.gainNode.gain.value = val / 100;
+            const audio = getAudioEl();
+            audio.muted = window.AD_STATE.muted;
+            audio.volume = Math.min(1, Math.max(0, val / 100));
+            if (window.gainNode) {
+              window.gainNode.gain.value = window.AD_STATE.muted ? 0 : val / 100;
+            }
           }
         });
       }
@@ -603,6 +744,8 @@
           "./app.js",
           "./offline-db.js",
           "./radio-engine.js",
+          "./podcast-loader.js",
+          "./book-loader.js",
           "./eq-engine.js",
           "./drive-voice.js",
           "./admin-settings.js",
@@ -610,12 +753,15 @@
         ];
 
         function loadScriptSequential(src) {
-          return new Promise((resolve, reject) => {
+          return new Promise(resolve => {
             const s = document.createElement("script");
             s.src = src;
             s.async = false;
             s.onload = resolve;
-            s.onerror = () => reject(new Error("Failed to load script: " + src));
+            s.onerror = () => {
+              console.warn("Optional or pending module not found yet:", src);
+              resolve();
+            };
             document.body.appendChild(s);
           });
         }
