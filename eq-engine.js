@@ -38,20 +38,43 @@
   let fxLoopRunning = false;
   let lastFxEmitTime = 0;
 
+  function getActiveAudioElement() {
+    if (typeof audio !== "undefined" && audio) return audio;
+    return document.getElementById("adMainAudio") || document.querySelector("audio");
+  }
+
   function getSafeState() {
-    if (typeof state === "undefined" || !state) return null;
-    if (!Array.isArray(state.eqGains) || state.eqGains.length !== 10) {
-      state.eqGains = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    if (typeof state !== "undefined" && state) {
+      if (!Array.isArray(state.eqGains) || state.eqGains.length !== 10) {
+        state.eqGains = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      }
+      if (!Array.isArray(state.acousticGains) || state.acousticGains.length !== 10) {
+        state.acousticGains = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      }
+      if (typeof state.bassDb !== "number") state.bassDb = 0;
+      if (typeof state.trebleDb !== "number") state.trebleDb = 0;
+      if (typeof state.autoBassBoost !== "boolean") {
+        state.autoBassBoost = localStorage.getItem("admusic_autobass") === "1";
+      }
+      return state;
     }
-    if (!Array.isArray(state.acousticGains) || state.acousticGains.length !== 10) {
-      state.acousticGains = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+    if (window.AD_STATE) {
+      if (!Array.isArray(window.AD_STATE.eqGains) || window.AD_STATE.eqGains.length !== 10) {
+        window.AD_STATE.eqGains = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      }
+      if (!Array.isArray(window.AD_STATE.acousticGains) || window.AD_STATE.acousticGains.length !== 10) {
+        window.AD_STATE.acousticGains = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      }
+      if (typeof window.AD_STATE.bassDb !== "number") window.AD_STATE.bassDb = 0;
+      if (typeof window.AD_STATE.trebleDb !== "number") window.AD_STATE.trebleDb = 0;
+      if (typeof window.AD_STATE.autoBassBoost !== "boolean") {
+        window.AD_STATE.autoBassBoost = localStorage.getItem("admusic_autobass") === "1";
+      }
+      return window.AD_STATE;
     }
-    if (typeof state.bassDb !== "number") state.bassDb = 0;
-    if (typeof state.trebleDb !== "number") state.trebleDb = 0;
-    if (typeof state.autoBassBoost !== "boolean") {
-      state.autoBassBoost = localStorage.getItem("admusic_autobass") === "1";
-    }
-    return state;
+
+    return null;
   }
 
   function removeLegacyWaveCanvasIfAny() {
@@ -253,7 +276,7 @@
     requestAnimationFrame(tick);
   }
 
-  function spawnNeonSparks(x, y, primaryColor = "#00f5d4", count = 14) {
+  function spawnNeonSparks(x, y, primaryColor = "#00f5d4", count = 12) {
     ensureFxOverlayCanvas();
     const palette = [primaryColor, "#38bdf8", "#a855f7", "#f0abfc", "#ffffff"];
     for (let i = 0; i < count; i++) {
@@ -277,7 +300,7 @@
   function spawnKnobSparkAndSmoke(dialEl, angleDeg, colorMain = "#a855f7", colorAlt = "#00f5d4") {
     if (!dialEl) return;
     const now = performance.now();
-    if (now - lastFxEmitTime < 28) return;
+    if (now - lastFxEmitTime < 45) return;
     lastFxEmitTime = now;
 
     ensureFxOverlayCanvas();
@@ -289,7 +312,7 @@
     const edgeX = cx + Math.cos(rad) * r;
     const edgeY = cy + Math.sin(rad) * r;
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       const spread = rad + (Math.random() - 0.5) * 1.3;
       const speed = 1.6 + Math.random() * 3.4;
       particles.push({
@@ -375,10 +398,11 @@
     divider.parentNode.insertBefore(wrap, divider);
 
     const toggle = document.getElementById("autoBassBoostToggle");
-    if (toggle) {
+    if (toggle && toggle.dataset.abBound !== "1") {
+      toggle.dataset.abBound = "1";
       toggle.addEventListener("change", e => {
         const rect = wrap.getBoundingClientRect();
-        spawnNeonSparks(rect.right - 28, rect.top + rect.height / 2, "#00f5d4", 16);
+        spawnNeonSparks(rect.right - 28, rect.top + rect.height / 2, "#00f5d4", 14);
         setAutoBassBoost(e.target.checked);
       });
     }
@@ -429,9 +453,14 @@
       }
     }
 
+    const activeAudio = getActiveAudioElement();
     const tempoVal = Number(document.getElementById("tempoSlider")?.value ?? 1.0);
-    if (typeof audio !== "undefined" && audio) {
-      audio.playbackRate = fxOn ? tempoVal : 1.0;
+    const isRadioActive = Boolean(
+      (typeof state !== "undefined" && state && state.isRadioMode) ||
+      (window.AD_STATE && window.AD_STATE.mode === "radio")
+    );
+    if (activeAudio && !isRadioActive) {
+      activeAudio.playbackRate = fxOn ? tempoVal : 1.0;
     }
   }
 
@@ -551,16 +580,19 @@
       e.preventDefault();
       onStart(e.clientY);
     });
-    window.addEventListener("mousemove", e => onMove(e.clientY));
-    window.addEventListener("mouseup", onEnd);
+    document.addEventListener("mousemove", e => onMove(e.clientY));
+    document.addEventListener("mouseup", onEnd);
 
     unit.addEventListener("touchstart", e => {
-      if (e.touches[0]) onStart(e.touches[0].clientY);
-    }, { passive: true });
-    window.addEventListener("touchmove", e => {
+      if (e.touches[0]) {
+        e.preventDefault();
+        onStart(e.touches[0].clientY);
+      }
+    }, { passive: false });
+    document.addEventListener("touchmove", e => {
       if (dragging && e.touches[0]) onMove(e.touches[0].clientY);
     }, { passive: true });
-    window.addEventListener("touchend", onEnd);
+    document.addEventListener("touchend", onEnd);
 
     unit.addEventListener("dblclick", () => {
       updateRotaryKnobUI(type, 0, true);
@@ -569,17 +601,24 @@
 
   function setupCenterLinkedBassTrebleBar() {
     const vsep = document.querySelector("#eqTab .eq-knobs-vsep");
-    if (!vsep || vsep.dataset.linkedBarBound === "1") return;
-    vsep.dataset.linkedBarBound = "1";
-    vsep.classList.add("ad-linked-bar");
-    vsep.title = "Drag Up/Down: Move Bass & Treble Together (-10 dB to +10 dB)";
+    if (!vsep) return;
 
-    vsep.innerHTML = `
-      <div class="ad-linked-bar-track"></div>
-      <div class="ad-linked-bar-fill" id="adLinkedBarFill"></div>
-      <div class="ad-linked-bar-thumb" id="adLinkedBarThumb">0</div>
-      <span class="ad-linked-bar-tag">LINKED</span>
-    `;
+    if (!vsep.classList.contains("ad-linked-bar")) {
+      vsep.classList.add("ad-linked-bar");
+      vsep.title = "Drag Up/Down: Move Bass & Treble Together (-10 dB to +10 dB)";
+      vsep.innerHTML = `
+        <div class="ad-linked-bar-track"></div>
+        <div class="ad-linked-bar-fill" id="adLinkedBarFill"></div>
+        <div class="ad-linked-bar-thumb" id="adLinkedBarThumb">0</div>
+        <span class="ad-linked-bar-tag">LINKED</span>
+      `;
+    }
+
+    if (vsep.dataset.linkedBarBound === "1") {
+      updateMasterLinkedBarUI();
+      return;
+    }
+    vsep.dataset.linkedBarBound = "1";
 
     let dragging = false;
 
@@ -591,7 +630,7 @@
 
       if (typeof initAudioGraph === "function") initAudioGraph();
       updateRotaryKnobUI("bass", targetDb, true);
-      updateRotaryKnobUI("treble", targetDb, true);
+      updateRotaryKnobUI("treble", targetDb, false);
     };
 
     vsep.addEventListener("mousedown", e => {
@@ -601,30 +640,31 @@
       spawnNeonSparks(rect.left + rect.width / 2, e.clientY, "#00f5d4", 12);
       updateFromClientY(e.clientY);
     });
-    window.addEventListener("mousemove", e => {
+    document.addEventListener("mousemove", e => {
       if (dragging) updateFromClientY(e.clientY);
     });
-    window.addEventListener("mouseup", () => {
+    document.addEventListener("mouseup", () => {
       dragging = false;
     });
 
     vsep.addEventListener("touchstart", e => {
       if (!e.touches[0]) return;
+      e.preventDefault();
       dragging = true;
       const rect = vsep.getBoundingClientRect();
       spawnNeonSparks(rect.left + rect.width / 2, e.touches[0].clientY, "#00f5d4", 12);
       updateFromClientY(e.touches[0].clientY);
-    }, { passive: true });
-    window.addEventListener("touchmove", e => {
+    }, { passive: false });
+    document.addEventListener("touchmove", e => {
       if (dragging && e.touches[0]) updateFromClientY(e.touches[0].clientY);
     }, { passive: true });
-    window.addEventListener("touchend", () => {
+    document.addEventListener("touchend", () => {
       dragging = false;
     });
 
     vsep.addEventListener("dblclick", () => {
       updateRotaryKnobUI("bass", 0, true);
-      updateRotaryKnobUI("treble", 0, true);
+      updateRotaryKnobUI("treble", 0, false);
     });
 
     updateMasterLinkedBarUI();
@@ -640,7 +680,7 @@
       const pt = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
       const x = pt.clientX || rect.left + rect.width / 2;
       const y = pt.clientY || rect.top + rect.height / 2;
-      spawnNeonSparks(x, y, color, 14);
+      spawnNeonSparks(x, y, color, 12);
       el.classList.add("eq-btn-spark-flash");
       setTimeout(() => el.classList.remove("eq-btn-spark-flash"), 180);
     };
