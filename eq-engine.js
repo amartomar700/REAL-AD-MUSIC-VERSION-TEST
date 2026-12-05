@@ -2,13 +2,16 @@
  * AD Music PWA — Complete Equalizer, FX & Linked Bass/Treble Engine (eq-engine.js)
  * Features:
  * 1. Verified bindings for Master EQ, FX Toggle, 5 Presets, 10-Band EQ, Tempo, Punch/Comp, 12 Acoustic Modes & Rotary Knobs
- * 2. Neon touch sparks on every EQ button & switch
- * 3. Real-time neon sparks + glowing smoke particles when rotating Bass/Treble knobs
- * 4. Center divider transformed into an interactive Linked Master Bar (-10 dB to +10 dB) that moves Bass & Treble together with sparks & smoke
- * 5. Auto Bass Boost audio shelf boost (without full-screen background wave)
+ * 2. Automatic 10-band slider fallback rendering if #eqBandsGrid is empty
+ * 3. Neon touch sparks on every EQ button & switch
+ * 4. Real-time neon sparks + glowing smoke particles when rotating Bass/Treble knobs
+ * 5. Center divider transformed into an interactive Linked Master Bar (-10 dB to +10 dB) that moves Bass & Treble together
+ * 6. Auto Bass Boost audio shelf boost (without full-screen background wave)
  */
 
 (function initAdEqEngineModule() {
+  const EQ_FREQS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
+
   const LOCAL_EQ_PRESETS = typeof EQ_PRESETS !== "undefined" ? EQ_PRESETS : {
     normal: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     dance: [6, 4, 2, 0, -1, 1, 3, 4, 5, 5],
@@ -82,12 +85,47 @@
     if (oldWave) oldWave.remove();
   }
 
-  /* ==================== STYLES FOR MASTER LINKED BAR & NEON EFFECTS ==================== */
+  /* ==================== STYLES FOR 10-BAND EQ, LINKED BAR & NEON FX ==================== */
   function injectEqInteractiveStyles() {
     if (document.getElementById("adEqInteractiveStyles")) return;
     const style = document.createElement("style");
     style.id = "adEqInteractiveStyles";
     style.textContent = `
+      #eqBandsGrid.ad-10band-grid {
+        display: grid !important;
+        grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+        align-items: center !important;
+        justify-items: center !important;
+        padding: 10px 6px !important;
+        min-height: 132px;
+      }
+
+      .ad-eq-band-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        height: 100%;
+      }
+
+      .ad-eq-band-slider {
+        writing-mode: vertical-lr;
+        direction: rtl;
+        width: 18px;
+        height: 92px;
+        accent-color: #a855f7;
+        cursor: pointer;
+      }
+
+      .ad-eq-band-freq {
+        font-size: 9px;
+        font-weight: 700;
+        color: #94a3b8;
+        white-space: nowrap;
+      }
+
       .eq-btn-spark-flash {
         box-shadow: 0 0 14px rgba(0, 245, 212, 0.85), 0 0 24px rgba(168, 85, 247, 0.65) !important;
         border-color: #00f5d4 !important;
@@ -185,6 +223,37 @@
       }
     `;
     document.head.appendChild(style);
+  }
+
+  function ensureEqBandsRendered() {
+    if (typeof initEqBandsGrid === "function") {
+      initEqBandsGrid();
+    }
+    const grid = document.getElementById("eqBandsGrid");
+    if (!grid) return;
+
+    grid.classList.add("ad-10band-grid");
+    if (grid.querySelector("input[type='range']")) return;
+
+    const s = getSafeState();
+    grid.innerHTML = EQ_FREQS.map((freq, idx) => {
+      const gainVal = s ? (s.eqGains[idx] ?? 0) : 0;
+      return `
+        <div class="ad-eq-band-col">
+          <input
+            type="range"
+            class="ad-eq-band-slider"
+            data-band="${idx}"
+            min="-12"
+            max="12"
+            step="1"
+            value="${gainVal}"
+            aria-label="${freq}Hz EQ Band"
+          />
+          <span class="ad-eq-band-freq">${freq}</span>
+        </div>
+      `;
+    }).join("");
   }
 
   /* ==================== PARTICLE ENGINE: NEON SPARKS & SMOKE ==================== */
@@ -695,7 +764,7 @@
     if (!s) return;
 
     injectEqInteractiveStyles();
-    if (typeof initEqBandsGrid === "function") initEqBandsGrid();
+    ensureEqBandsRendered();
     injectAutoBassBoostControl();
     setupCenterLinkedBassTrebleBar();
 
