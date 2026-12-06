@@ -1,16 +1,9 @@
 /**
- * AD Music PWA — Complete Equalizer, FX & Linked Bass/Treble Engine (eq-engine.js)
- * Features:
- * 1. Verified bindings for Master EQ, FX Toggle, 5 Presets, 10-Band EQ, Tempo, Punch/Comp, 12 Acoustic Modes & Rotary Knobs
- * 2. Automatic 10-band slider fallback rendering if #eqBandsGrid is empty
- * 3. Neon touch sparks on every EQ button & switch
- * 4. Real-time neon sparks + glowing smoke particles when rotating Bass/Treble knobs
- * 5. Center divider transformed into an interactive Linked Master Bar (-10 dB to +10 dB) that moves Bass & Treble together
- * 6. Auto Bass Boost audio shelf boost (without full-screen background wave)
+ * AD Music PWA — Complete Equalizer, FX, 0-200% Volume & Linked Bass/Treble Engine (eq-engine.js)
  */
 
 (function initAdEqEngineModule() {
-  const EQ_FREQS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"];
+  const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
   const LOCAL_EQ_PRESETS = typeof EQ_PRESETS !== "undefined" ? EQ_PRESETS : {
     normal: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -41,9 +34,88 @@
   let fxLoopRunning = false;
   let lastFxEmitTime = 0;
 
+  let localAudioCtx = null;
+  let localGainNode = null;
+  let localFilters = [];
+
   function getActiveAudioElement() {
     if (typeof audio !== "undefined" && audio) return audio;
-    return document.getElementById("adMainAudio") || document.querySelector("audio");
+    return document.getElementById("audioPlayer") || document.getElementById("adMainAudio") || document.querySelector("audio");
+  }
+
+  function ensureEqAudioPipeline() {
+    const mediaEl = getActiveAudioElement();
+    if (!mediaEl) return null;
+
+    if (typeof audioCtx !== "undefined" && audioCtx && typeof gainNode !== "undefined" && gainNode) {
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return { ctx: audioCtx, gain: gainNode, filters: (typeof eqFilters !== "undefined" && Array.isArray(eqFilters)) ? eqFilters : [] };
+    }
+
+    if (!localAudioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      localAudioCtx = new Ctx();
+      const srcNode = localAudioCtx.createMediaElementSource(mediaEl);
+      localGainNode = localAudioCtx.createGain();
+      localGainNode.gain.value = 1.0;
+
+      let prev = srcNode;
+      localFilters = EQ_FREQS.map((freq, idx) => {
+        const f = localAudioCtx.createBiquadFilter();
+        f.type = idx <= 1 ? "lowshelf" : idx >= EQ_FREQS.length - 2 ? "highshelf" : "peaking";
+        if (f.type === "peaking") f.Q.value = 1.2;
+        f.frequency.value = freq;
+        f.gain.value = 0;
+        prev.connect(f);
+        prev = f;
+        return f;
+      });
+
+      prev.connect(localGainNode);
+      localGainNode.connect(localAudioCtx.destination);
+
+      if (typeof window !== "undefined") {
+        window.gainNode = localGainNode;
+      }
+    }
+
+    if (localAudioCtx.state === "suspended") {
+      localAudioCtx.resume().catch(() => {});
+    }
+    return { ctx: localAudioCtx, gain: localGainNode, filters: localFilters };
+  }
+
+  function setVolumePercent200(percentVal) {
+    const pct = Math.max(0, Math.min(200, Number(percentVal) || 0));
+    const mediaEl = getActiveAudioElement();
+    const pipe = ensureEqAudioPipeline();
+
+    if (window.AD_STATE) window.AD_STATE.volumePercent = pct;
+
+    const boostSlider = document.getElementById("boostVolSlider");
+    const boostLbl = document.getElementById("boostVolLabel");
+    if (boostSlider && Number(boostSlider.value) !== pct) boostSlider.value = String(pct);
+    if (boostSlider) boostSlider.classList.toggle("vol-boost-zone", pct > 100);
+    if (boostLbl) {
+      boostLbl.textContent = `${pct}%`;
+      boostLbl.style.color = pct === 0 ? "#94a3b8" : pct <= 100 ? "#22c55e" : "#ef4444";
+    }
+
+    const volSlider = document.getElementById("volSlider");
+    const volVal = document.getElementById("volVal");
+    if (volSlider) volSlider.value = String(Math.min(100, pct));
+    if (volVal) volVal.textContent = `${pct}%`;
+
+    const multiplier = pct / 100;
+    if (pipe && pipe.gain && pipe.ctx) {
+      pipe.gain.gain.setTargetAtTime(multiplier, pipe.ctx.currentTime, 0.015);
+      if (mediaEl) mediaEl.volume = 1.0;
+    } else if (mediaEl) {
+      mediaEl.volume = Math.min(1.0, multiplier);
+    }
   }
 
   function getSafeState() {
@@ -85,12 +157,24 @@
     if (oldWave) oldWave.remove();
   }
 
-  /* ==================== STYLES FOR 10-BAND EQ, LINKED BAR & NEON FX ==================== */
+  /* ==================== STYLES FOR 10-BAND EQ, RED ACTIVE TOGGLES & NEON FX ==================== */
   function injectEqInteractiveStyles() {
     if (document.getElementById("adEqInteractiveStyles")) return;
     const style = document.createElement("style");
     style.id = "adEqInteractiveStyles";
     style.textContent = `
+      /* Active toggle switches turn RED with glow */
+      .switch input:checked + .slider {
+        background-color: #ef4444 !important;
+        box-shadow: 0 0 14px rgba(239, 68, 68, 0.75), inset 0 0 6px rgba(127, 29, 29, 0.6) !important;
+        border-color: #fca5a5 !important;
+      }
+
+      .switch input:checked + .slider::before {
+        background-color: #ffffff !important;
+        box-shadow: 0 0 10px rgba(255, 255, 255, 0.9) !important;
+      }
+
       #eqBandsGrid.ad-10band-grid {
         display: grid !important;
         grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
@@ -133,7 +217,6 @@
         transition: transform 0.1s ease, box-shadow 0.15s ease !important;
       }
 
-      /* Center Line Transformed into Interactive Linked Bass+Treble Fader Bar */
       .eq-knobs-vsep.ad-linked-bar {
         position: relative !important;
         width: 24px !important;
@@ -206,7 +289,6 @@
         pointer-events: none;
       }
 
-      /* Auto Bass Boost Bar inside EQ Tab */
       .ad-autobass-bar {
         display: flex;
         align-items: center;
@@ -218,8 +300,8 @@
         border: 1px solid rgba(0, 245, 212, 0.35);
       }
       .ad-autobass-bar.active {
-        box-shadow: 0 0 18px rgba(0, 245, 212, 0.32), inset 0 0 12px rgba(168, 85, 247, 0.25);
-        border-color: #00f5d4;
+        box-shadow: 0 0 18px rgba(239, 68, 68, 0.32), inset 0 0 12px rgba(239, 68, 68, 0.2);
+        border-color: #ef4444;
       }
     `;
     document.head.appendChild(style);
@@ -416,7 +498,7 @@
     startFxLoop();
   }
 
-  /* ==================== AUTO BASS BOOST (AUDIO ONLY, NO FULL-SCREEN WAVE) ==================== */
+  /* ==================== AUTO BASS BOOST ==================== */
   function setAutoBassBoost(enabled) {
     removeLegacyWaveCanvasIfAny();
     const s = getSafeState();
@@ -430,7 +512,7 @@
     if (chk) chk.checked = s.autoBassBoost;
 
     if (s.autoBassBoost) {
-      if (typeof initAudioGraph === "function") initAudioGraph();
+      ensureEqAudioPipeline();
       if (s.bassDb < 5) {
         updateRotaryKnobUI("bass", 6, false);
       }
@@ -471,7 +553,7 @@
       toggle.dataset.abBound = "1";
       toggle.addEventListener("change", e => {
         const rect = wrap.getBoundingClientRect();
-        spawnNeonSparks(rect.right - 28, rect.top + rect.height / 2, "#00f5d4", 14);
+        spawnNeonSparks(rect.right - 28, rect.top + rect.height / 2, "#ef4444", 14);
         setAutoBassBoost(e.target.checked);
       });
     }
@@ -482,29 +564,33 @@
     const s = getSafeState();
     if (!s) return;
 
+    const pipe = ensureEqAudioPipeline();
     const eqOn = document.getElementById("eqMasterToggle")?.checked ?? true;
     const fxOn = document.getElementById("fxMasterToggle")?.checked ?? true;
 
     const bassShelf = eqOn ? s.bassDb : 0;
     const trebleShelf = eqOn ? s.trebleDb : 0;
-    const autoBassExtra = eqOn && s.autoBassBoost ? 4.5 : 0;
+    const autoBassExtra = eqOn && s.autoBassBoost ? 5.5 : 0;
 
-    if (typeof eqFilters !== "undefined" && Array.isArray(eqFilters) && eqFilters.length) {
-      eqFilters.forEach((filter, i) => {
-        const baseBand = eqOn ? (s.eqGains[i] || 0) : 0;
-        const acBand = fxOn ? (s.acousticGains[i] || 0) : 0;
+    const activeFilters = pipe ? pipe.filters : [];
+    const activeCtx = pipe ? pipe.ctx : null;
+
+    if (Array.isArray(activeFilters) && activeFilters.length) {
+      activeFilters.forEach((filter, i) => {
+        const baseBand = eqOn ? (Number(s.eqGains[i]) || 0) : 0;
+        const acBand = fxOn ? (Number(s.acousticGains[i]) || 0) : 0;
 
         let extra = 0;
         if (i === 0) extra = bassShelf + autoBassExtra;
         else if (i === 1) extra = bassShelf * 0.8 + autoBassExtra * 0.75;
         else if (i === 2) extra = bassShelf * 0.35 + autoBassExtra * 0.3;
-        else if (i === eqFilters.length - 3) extra = trebleShelf * 0.35;
-        else if (i === eqFilters.length - 2) extra = trebleShelf * 0.8;
-        else if (i === eqFilters.length - 1) extra = trebleShelf;
+        else if (i === activeFilters.length - 3) extra = trebleShelf * 0.35;
+        else if (i === activeFilters.length - 2) extra = trebleShelf * 0.8;
+        else if (i === activeFilters.length - 1) extra = trebleShelf;
 
         const finalGain = Math.max(-18, Math.min(18, baseBand + acBand + extra));
-        if (typeof audioCtx !== "undefined" && audioCtx) {
-          filter.gain.setTargetAtTime(finalGain, audioCtx.currentTime, 0.02);
+        if (activeCtx) {
+          filter.gain.setTargetAtTime(finalGain, activeCtx.currentTime, 0.02);
         } else {
           filter.gain.value = finalGain;
         }
@@ -628,7 +714,7 @@
     const onStart = clientY => {
       const s = getSafeState();
       if (!s) return;
-      if (typeof initAudioGraph === "function") initAudioGraph();
+      ensureEqAudioPipeline();
       dragging = true;
       startY = clientY;
       startVal = type === "bass" ? s.bassDb : s.trebleDb;
@@ -697,7 +783,7 @@
       const ratio = 1 - relY / rect.height;
       const targetDb = Math.round(ratio * 20 - 10);
 
-      if (typeof initAudioGraph === "function") initAudioGraph();
+      ensureEqAudioPipeline();
       updateRotaryKnobUI("bass", targetDb, true);
       updateRotaryKnobUI("treble", targetDb, false);
     };
@@ -739,7 +825,6 @@
     updateMasterLinkedBarUI();
   }
 
-  /* ==================== BIND ALL EQ BUTTONS, SLIDERS & SWITCHES ==================== */
   function attachButtonNeonSpark(el, color = "#00f5d4") {
     if (!el || el.dataset.sparkBound === "1") return;
     el.dataset.sparkBound = "1";
@@ -758,6 +843,36 @@
     el.addEventListener("touchstart", trigger, { passive: true });
   }
 
+  function bindVolumeSliders() {
+    const boostSlider = document.getElementById("boostVolSlider");
+    if (boostSlider && boostSlider.dataset.vol200Bound !== "1") {
+      boostSlider.dataset.vol200Bound = "1";
+      boostSlider.min = "0";
+      boostSlider.max = "200";
+      if (!boostSlider.value) boostSlider.value = "100";
+      const handler = e => {
+        ensureEqAudioPipeline();
+        setVolumePercent200(e.target.value);
+      };
+      boostSlider.addEventListener("input", handler);
+      boostSlider.addEventListener("change", handler);
+    }
+
+    const legacyVol = document.getElementById("volSlider");
+    if (legacyVol && legacyVol.dataset.vol200Bound !== "1") {
+      legacyVol.dataset.vol200Bound = "1";
+      const handler = e => {
+        ensureEqAudioPipeline();
+        setVolumePercent200(e.target.value);
+      };
+      legacyVol.addEventListener("input", handler);
+      legacyVol.addEventListener("change", handler);
+    }
+
+    const curPct = boostSlider ? Number(boostSlider.value) : 100;
+    setVolumePercent200(Number.isNaN(curPct) ? 100 : curPct);
+  }
+
   function bindAllEqControls() {
     removeLegacyWaveCanvasIfAny();
     const s = getSafeState();
@@ -767,14 +882,14 @@
     ensureEqBandsRendered();
     injectAutoBassBoostControl();
     setupCenterLinkedBassTrebleBar();
+    bindVolumeSliders();
 
-    // 1. EQ & FX Master Toggles
     const eqToggle = document.getElementById("eqMasterToggle");
     if (eqToggle && eqToggle.dataset.eqBound !== "1") {
       eqToggle.dataset.eqBound = "1";
-      attachButtonNeonSpark(eqToggle.parentElement, "#a855f7");
+      attachButtonNeonSpark(eqToggle.parentElement, "#ef4444");
       eqToggle.addEventListener("change", () => {
-        if (typeof initAudioGraph === "function") initAudioGraph();
+        ensureEqAudioPipeline();
         applyEffectiveEqToAudio();
       });
     }
@@ -782,14 +897,13 @@
     const fxToggle = document.getElementById("fxMasterToggle");
     if (fxToggle && fxToggle.dataset.eqBound !== "1") {
       fxToggle.dataset.eqBound = "1";
-      attachButtonNeonSpark(fxToggle.parentElement, "#00f5d4");
+      attachButtonNeonSpark(fxToggle.parentElement, "#ef4444");
       fxToggle.addEventListener("change", () => {
-        if (typeof initAudioGraph === "function") initAudioGraph();
+        ensureEqAudioPipeline();
         applyEffectiveEqToAudio();
       });
     }
 
-    // 2. 5 EQ Preset Buttons
     document.querySelectorAll(".eq-preset-btn").forEach(btn => {
       attachButtonNeonSpark(btn, "#a855f7");
       if (btn.dataset.eqBound === "1") return;
@@ -797,7 +911,7 @@
       btn.addEventListener("click", e => {
         e.preventDefault();
         const currentBtn = e.currentTarget;
-        if (typeof initAudioGraph === "function") initAudioGraph();
+        ensureEqAudioPipeline();
         document.querySelectorAll(".eq-preset-btn").forEach(b => b.classList.remove("active"));
         currentBtn.classList.add("active");
         const presetName = currentBtn.dataset.preset;
@@ -808,12 +922,11 @@
       });
     });
 
-    // 3. 10-Band Vertical Sliders
     document.querySelectorAll("#eqBandsGrid input[type='range']").forEach(inp => {
       if (inp.dataset.eqBound === "1") return;
       inp.dataset.eqBound = "1";
       inp.addEventListener("input", () => {
-        if (typeof initAudioGraph === "function") initAudioGraph();
+        ensureEqAudioPipeline();
         const idx = Number(inp.dataset.band);
         s.eqGains[idx] = Number(inp.value);
         document.querySelectorAll(".eq-preset-btn").forEach(b => b.classList.remove("active"));
@@ -824,7 +937,6 @@
       });
     });
 
-    // 4. Tempo & Punch/Comp Sliders
     const tempoSlider = document.getElementById("tempoSlider");
     if (tempoSlider && tempoSlider.dataset.eqBound !== "1") {
       tempoSlider.dataset.eqBound = "1";
@@ -840,7 +952,7 @@
     if (compSlider && compSlider.dataset.eqBound !== "1") {
       compSlider.dataset.eqBound = "1";
       compSlider.addEventListener("input", e => {
-        if (typeof initAudioGraph === "function") initAudioGraph();
+        ensureEqAudioPipeline();
         const val = Number(e.target.value);
         const lbl = document.getElementById("compVal");
         if (lbl) lbl.textContent = String(val);
@@ -848,7 +960,6 @@
       });
     }
 
-    // 5. 12 Acoustic Mode Buttons
     document.querySelectorAll("#acousticGrid .ac-btn, .acoustic-grid .ac-btn").forEach(btn => {
       attachButtonNeonSpark(btn, "#00f5d4");
       if (btn.dataset.eqBound === "1") return;
@@ -867,17 +978,11 @@
         s.activeAcousticMode = mode;
         s.acousticGains = [...(LOCAL_ACOUSTIC_PRESETS[mode] || LOCAL_ACOUSTIC_PRESETS.pure)];
 
-        if (typeof initAudioGraph === "function") {
-          initAudioGraph();
-          if (typeof audioCtx !== "undefined" && audioCtx && audioCtx.state === "suspended") {
-            audioCtx.resume().catch(() => {});
-          }
-        }
+        ensureEqAudioPipeline();
         applyEffectiveEqToAudio();
       });
     });
 
-    // 6. Bass & Treble Rotary Knobs
     bindRotaryKnob("bassKnobUnit", "bass");
     bindRotaryKnob("trebleKnobUnit", "treble");
     updateRotaryKnobUI("bass", s.bassDb, false);
@@ -888,6 +993,8 @@
   window.syncEqSlidersUI = syncEqSlidersUI;
   window.updateRotaryKnobUI = updateRotaryKnobUI;
   window.setAutoBassBoost = setAutoBassBoost;
+  window.setVolumePercent200 = setVolumePercent200;
+  window.ensureEqAudioPipeline = ensureEqAudioPipeline;
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => setTimeout(bindAllEqControls, 80));
