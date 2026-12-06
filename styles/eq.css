@@ -1,15 +1,15 @@
 /* ==================== EQUALIZER DEDICATED STYLES (styles/eq.css) ==================== */
 #eqTab.eq-theme {
   background: radial-gradient(circle at 50% 0%, #1d1236 0%, #090712 65%, #060812 100%) !important;
-  padding: 6px 10px 90px !important;
+  padding: 8px 12px 90px !important;
   overflow-y: auto !important;
 }
 
 #eqTab .eq-neon-shell {
   border: 1.5px solid rgba(56, 189, 248, 0.35);
   border-radius: 20px;
-  padding: 12px 12px 14px;
-  background: linear-gradient(180deg, rgba(24, 15, 48, 0.88) 0%, rgba(10, 9, 22, 0.96) 100%);
+  padding: 12px;
+  background: linear-gradient(180deg, rgba(24, 15, 48, 0.9) 0%, rgba(10, 9, 22, 0.96) 100%);
   box-shadow: 0 0 22px rgba(139, 92, 246, 0.25), inset 0 0 18px rgba(14, 165, 233, 0.14);
   display: flex;
   flex-direction: column;
@@ -29,25 +29,24 @@
 }
 
 #eqTab .eq-title-icon h3 {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
   color: #f8fafc;
-  letter-spacing: 0.3px;
 }
 
 #eqTab .eq-presets {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 
 #eqTab .eq-preset-btn {
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(168, 85, 247, 0.28);
+  border: 1px solid rgba(168, 85, 247, 0.3);
   color: #e2e8f0;
-  padding: 7px 2px;
+  padding: 6px 4px;
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -57,141 +56,76 @@
   background: linear-gradient(135deg, #7c3aed, #9333ea);
   border-color: #d8b4fe;
   color: #ffffff;
-  box-shadow: 0 0 14px rgba(168, 85, 247, 0.8), inset 0 0 6px rgba(255, 255, 255, 0.35);
-}
-
-#eqTab .eq-bands-grid {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 3px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(168, 85, 247, 0.18);
-  padding: 12px 6px 10px;
-  border-radius: 16px;
-}
-
-#eqTab .eq-band-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
-}
-
-#eqTab .eq-band-col input[type="range"] {
-  -webkit-appearance: none;
-  appearance: none;
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 6px;
-  height: 112px;
-  border-radius: 999px;
-  background: linear-gradient(to top, #9333ea var(--fill, 50%), #f8fafc var(--fill, 50%));
-  outline: none;
-  cursor: pointer;
-}
-
-#eqTab .eq-band-col input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #e9d5ff, #9333ea);
-  border: 1.5px solid #f3e8ff;
-  box-shadow: 0 0 10px #a855f7;
-}
-
-#eqTab .eq-band-col span {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #cbd5e1;
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.75);
 }
 
 #eqTab .fx-slider-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: #f1f5f9;
 }
 
-#eqTab .fx-slider-row span:first-child { min-width: 86px; }
-#eqTab .fx-slider-row span:last-child { min-width: 34px; text-align: right; font-weight: 700; }
+#eqTab .fx-slider-row span:first-child { min-width: 82px; }
+#eqTab .fx-slider-row span:last-child { min-width: 34px; text-align: right; }
 
 #eqTab .fx-slider-row input[type="range"] {
-  -webkit-appearance: none;
-  appearance: none;
   flex: 1;
-  height: 6px;
-  border-radius: 999px;
-  background: linear-gradient(to right, #9333ea var(--fill, 50%), #f8fafc var(--fill, 50%));
-  outline: none;
-}
-
-#eqTab .fx-slider-row input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #e9d5ff, #9333ea);
-  border: 1.5px solid #f3e8ff;
-  box-shadow: 0 0 10px #a855f7;
+  accent-color: #9333ea;
+  cursor: pointer;
 }
 
 #eqTab .acoustic-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 7px;
-  margin-top: 2px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 
 #eqTab .ac-btn {
-  background: rgba(255, 255, 255, 0.045);
+  background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(148, 163, 184, 0.22);
   color: #e2e8f0;
-  padding: 7px 4px;
+  padding: 6px 4px;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   cursor: pointer;
-  transition: all 0.2s ease;
 }
 
-#eqTab .ac-btn svg { color: #a855f7; flex-shrink: 0; }
+#eqTab .ac-btn svg {
+  width: 13px;
+  height: 13px;
+  color: #a855f7;
+  flex-shrink: 0;
+}
 
 #eqTab .ac-btn.active {
   border-color: #c084fc;
   background: rgba(147, 51, 234, 0.25);
   color: #ffffff;
-  box-shadow: 0 0 12px rgba(168, 85, 247, 0.65), inset 0 0 8px rgba(168, 85, 247, 0.35);
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.6);
 }
 
 #eqTab .eq-neon-divider {
   height: 2px;
-  margin: 4px 0 2px;
+  margin: 4px 0;
   background: linear-gradient(90deg, transparent, #a855f7 35%, #38bdf8 65%, transparent);
-  box-shadow: 0 0 10px rgba(168, 85, 247, 0.7);
 }
 
+/* Side-by-side Bass | Linked Bar | Treble Deck */
 #eqTab .eq-knobs-deck {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  justify-items: center;
-  gap: 8px;
-  padding: 4px 0 16px;
-}
-
-#eqTab .eq-knobs-vsep {
-  height: 120px;
-  background: linear-gradient(180deg, transparent, #9333ea, transparent);
-  box-shadow: 0 0 8px rgba(168, 85, 247, 0.6);
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+  align-items: center !important;
+  justify-items: center !important;
+  gap: 8px !important;
+  padding: 6px 4px 18px !important;
 }
 
 #eqTab .eq-knob-unit {
@@ -204,56 +138,53 @@
 }
 
 #eqTab .eq-knob-ring-wrap {
-  position: relative;
-  width: 128px;
-  height: 112px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative !important;
+  width: 112px !important;
+  height: 104px !important;
+  max-width: 112px !important;
+  max-height: 104px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 
 #eqTab .eq-knob-arc {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+  position: absolute !important;
+  inset: 0 !important;
+  width: 112px !important;
+  height: 104px !important;
 }
 
 #eqTab .eq-knob-dial {
-  position: relative;
-  width: 74px;
-  height: 74px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 25%, #475569 0%, #1e1b2e 55%, #090812 100%);
-  border: 2px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.75), inset 0 2px 4px rgba(255, 255, 255, 0.25);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: grab;
+  position: relative !important;
+  width: 68px !important;
+  height: 68px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 30% 25%, #475569 0%, #1e1b2e 55%, #090812 100%) !important;
+  border: 2px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.75) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: grab !important;
 }
 
 #eqTab .eq-knob-dot {
   position: absolute;
-  top: 7px;
+  top: 6px;
   left: 50%;
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #ffffff;
   transform: translateX(-50%);
-  transform-origin: 50% 30px;
 }
-
-#eqTab .bass-dot { box-shadow: 0 0 8px #ffffff, 0 0 12px #a855f7; }
-#eqTab .treble-dot { box-shadow: 0 0 8px #ffffff, 0 0 12px #38bdf8; }
 
 #eqTab .knob-min-lbl,
 #eqTab .knob-max-lbl {
   position: absolute;
-  bottom: 2px;
-  font-size: 10px;
+  bottom: 0;
+  font-size: 9.5px;
   font-weight: 600;
   color: #cbd5e1;
 }
@@ -262,27 +193,19 @@
 #eqTab .knob-max-lbl { right: 0; }
 
 #eqTab .eq-knob-pill {
-  padding: 5px 18px;
+  padding: 4px 14px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   color: #ffffff;
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(15, 23, 42, 0.88);
 }
 
 #eqTab .eq-knob-pill small {
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 10px;
   opacity: 0.85;
   margin-left: 3px;
 }
 
-#eqTab .bass-pill {
-  border: 1.5px solid #a855f7;
-  box-shadow: 0 0 12px rgba(168, 85, 247, 0.65), inset 0 0 8px rgba(168, 85, 247, 0.25);
-}
-
-#eqTab .treble-pill {
-  border: 1.5px solid #0ea5e9;
-  box-shadow: 0 0 12px rgba(14, 165, 233, 0.65), inset 0 0 8px rgba(14, 165, 233, 0.25);
-}
+#eqTab .bass-pill { border: 1.5px solid #a855f7; }
+#eqTab .treble-pill { border: 1.5px solid #0ea5e9; }
