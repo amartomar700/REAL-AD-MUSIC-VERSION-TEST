@@ -1,11 +1,12 @@
 /**
- * AD Music PWA — Clean Core Player & Library Engine (app.js)
- * Modular companions: offline-db.js, radio-engine.js, eq-engine.js,
- * drive-voice.js, admin-settings.js, visualizer.js
+ * AD Music PWA — Clean Core Player & 4-Mode Library Engine (app.js)
+ * Modes: Music (Tracks) | Radio | Podcast | E-Books
+ * Modular companions: offline-db.js, radio-engine.js, podcast-loader.js,
+ * book-loader.js, eq-engine.js, drive-voice.js, admin-settings.js, visualizer.js
  */
 
 const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwSr-j8h-BR8mgzU2c-9K0yuLokz7qcTAV8uxsW3ih8XLOADPCamdIg6OxIt7sNsZqQ/exec";
-const APP_VERSION = "v11.1.3";
+const APP_VERSION = "v12.0.0";
 
 const LANGUAGES = ["All", "Hindi", "Marathi", "Punjabi", "English", "South", "Bengali"];
 const CATEGORIES = [
@@ -38,9 +39,15 @@ function getDeviceId() {
 const state = {
   user: JSON.parse(localStorage.getItem("admusic_user") || "null"),
   deviceId: getDeviceId(),
+  activeMode: "music", // "music" | "radio" | "podcast" | "book"
+  viewLayout: localStorage.getItem("admusic_view_layout") || "list", // "list" | "grid"
   allSongs: [],
   songs: [],
   radios: typeof DEFAULT_RADIOS !== "undefined" ? [...DEFAULT_RADIOS] : [],
+  podcasts: [],
+  podcastIndex: -1,
+  books: [],
+  bookIndex: -1,
   broadcast: JSON.parse(localStorage.getItem("admusic_last_broadcast") || "null"),
   currentIndex: -1,
   lastSongIndex: 0,
@@ -51,6 +58,9 @@ const state = {
   favoriteRadios: new Set(JSON.parse(localStorage.getItem("admusic_fav_radios") || "[]")),
   selectedLang: localStorage.getItem("admusic_lang") || "All",
   selectedCategory: localStorage.getItem("admusic_cat") || "All",
+  radioLangFilter: "All",
+  podcastLangFilter: "All",
+  bookLangFilter: "All",
   serverReady: false,
   playToken: 0,
   isPlaying: false,
@@ -74,8 +84,13 @@ const state = {
 };
 
 const audio = new Audio();
+audio.id = "adMainAudio";
 audio.crossOrigin = "anonymous";
 audio.preload = "none";
+if (!document.getElementById("adMainAudio")) {
+  audio.style.display = "none";
+  document.body.appendChild(audio);
+}
 
 const radioAudio = new Audio();
 radioAudio.preload = "none";
@@ -85,27 +100,37 @@ const eqFilters = [];
 const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
 function getCurrentVolumeRatio() {
+  const boostEl = document.getElementById("boostVolSlider");
+  if (boostEl) {
+    const pct = Math.max(0, Math.min(200, Number(boostEl.value ?? 100)));
+    return pct / 100;
+  }
   const vol = Number(document.getElementById("volSlider")?.value ?? 25);
   return Math.max(0, Math.min(1, vol / 100));
 }
 
 function applyGainValue(targetRatio, smooth = true) {
-  const clamped = Math.max(0, Math.min(1, targetRatio));
+  const clamped = Math.max(0, Math.min(2.0, targetRatio));
   if (gainNode && audioCtx) {
     if (smooth) gainNode.gain.setTargetAtTime(clamped, audioCtx.currentTime, 0.02);
     else gainNode.gain.value = clamped;
   }
-  if (radioAudio) radioAudio.volume = clamped;
+  if (radioAudio) radioAudio.volume = Math.min(1, clamped);
 }
 
 /* ==================== INITIALIZATION ==================== */
-document.addEventListener("DOMContentLoaded", async () => {
+async function bootstrapAdMusicApp() {
+  if (window._adAppBooted) return;
+  window._adAppBooted = true;
+
   injectCoreStyles();
   if (typeof syncOfflineIdsFromDB === "function") await syncOfflineIdsFromDB();
   if (typeof initEqBandsGrid === "function") initEqBandsGrid();
-  syncPlayerModeControls(false);
+
   bindCoreEvents();
-  initDefaultVolume25();
+  setActivePlaybackMode("music", false);
+  applyViewLayout(state.viewLayout);
+  initDefaultVolume();
 
   if (typeof initCircularVisualizer === "function") initCircularVisualizer();
   if (typeof ensureVersionDisplay === "function") ensureVersionDisplay();
@@ -120,9 +145,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderProfile();
     if (typeof loadSongs === "function") loadSongs();
   }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  setTimeout(bootstrapAdMusicApp, 60);
+});
+window.addEventListener("admusic:partials-ready", () => {
+  window._adAppBooted = false;
+  bootstrapAdMusicApp();
 });
 
-function initDefaultVolume25() {
+function initDefaultVolume() {
+  const boostSlider = document.getElementById("boostVolSlider");
+  const boostLbl = document.getElementById("boostVolLabel");
+  if (boostSlider) {
+    boostSlider.min = "0";
+    boostSlider.max = "200";
+    boostSlider.value = "100";
+  }
+  if (boostLbl) boostLbl.textContent = "100%";
+
   const volSlider = document.getElementById("volSlider");
   const volVal = document.getElementById("volVal");
   if (volSlider) {
@@ -131,7 +173,7 @@ function initDefaultVolume25() {
     volSlider.value = "25";
   }
   if (volVal) volVal.textContent = "25%";
-  applyGainValue(0.25, false);
+  applyGainValue(boostSlider ? 1.0 : 0.25, false);
 }
 
 function injectCoreStyles() {
@@ -169,7 +211,111 @@ function injectCoreStyles() {
   document.head.appendChild(style);
 }
 
-/* ==================== PLAYER MODE & AUDIO GRAPH ==================== */
+/* ==================== 4-MODE SWITCH & VIEW LAYOUT ==================== */
+function applyViewLayout(layout) {
+  state.viewLayout = layout === "grid" ? "grid" : "list";
+  localStorage.setItem("admusic_view_layout", state.viewLayout);
+
+  const container = document.getElementById("tracksListContainer");
+  if (container) {
+    container.classList.toggle("grid-view", state.viewLayout === "grid");
+  }
+  document.getElementById("viewListBtn")?.classList.toggle("active", state.viewLayout === "list");
+  document.getElementById("viewGridBtn")?.classList.toggle("active", state.viewLayout === "grid");
+}
+
+function setActivePlaybackMode(mode, autoPlay = false) {
+  const validModes = ["music", "radio", "podcast", "book"];
+  const nextMode = validModes.includes(mode) ? mode : "music";
+
+  state.activeMode = nextMode;
+  state.isRadioMode = nextMode === "radio";
+  state.subTab = "all";
+  state.selectedAlbum = null;
+
+  if (window.AD_STATE) window.AD_STATE.mode = nextMode;
+
+  // Highlight active mode button on Player
+  document.querySelectorAll("[data-mode-btn]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.modeBtn === nextMode);
+  });
+
+  // Update 2nd top nav tab label dynamically
+  const navTab = document.getElementById("dynamicLibNavTab");
+  const modeTabLabels = {
+    music: "Tracks",
+    radio: "Radio",
+    podcast: "Podcast",
+    book: "E-Books"
+  };
+  if (navTab) navTab.textContent = modeTabLabels[nextMode];
+
+  // Update search placeholder & sub-tab labels per mode
+  const searchInput = document.getElementById("searchInput");
+  const subAll = document.getElementById("subTabAll");
+  const subAlbums = document.getElementById("subTabAlbums");
+  const subFavs = document.getElementById("subTabFavs");
+  const subOffline = document.getElementById("subTabOffline");
+
+  document.querySelectorAll(".sub-tab").forEach(b => b.classList.toggle("active", b.dataset.sub === "all"));
+
+  if (nextMode === "radio") {
+    if (searchInput) searchInput.placeholder = "Search radio stations...";
+    if (subAll) subAll.textContent = "Stations";
+    if (subAlbums) subAlbums.textContent = "Categories";
+    if (subFavs) subFavs.textContent = "Favorites";
+    if (subOffline) subOffline.style.display = "none";
+  } else if (nextMode === "podcast") {
+    if (searchInput) searchInput.placeholder = "Search podcast episodes, series...";
+    if (subAll) subAll.textContent = "Episodes";
+    if (subAlbums) subAlbums.textContent = "Series";
+    if (subFavs) subFavs.textContent = "Favorites";
+    if (subOffline) { subOffline.style.display = ""; subOffline.textContent = "Offline"; }
+  } else if (nextMode === "book") {
+    if (searchInput) searchInput.placeholder = "Search e-books, chapters...";
+    if (subAll) subAll.textContent = "Chapters";
+    if (subAlbums) subAlbums.textContent = "Books";
+    if (subFavs) subFavs.textContent = "Favorites";
+    if (subOffline) { subOffline.style.display = ""; subOffline.textContent = "Offline"; }
+  } else {
+    if (searchInput) searchInput.placeholder = "Search tracks, albums, artists...";
+    if (subAll) subAll.textContent = "All";
+    if (subAlbums) subAlbums.textContent = "Albums";
+    if (subFavs) subFavs.textContent = "Favorites";
+    if (subOffline) { subOffline.style.display = ""; subOffline.textContent = "Offline"; }
+  }
+
+  syncPlayerModeControls(nextMode === "radio");
+  renderQuickFilterChips();
+  renderLibrary();
+
+  if (!autoPlay) return;
+
+  if (nextMode === "radio") {
+    hardStopMusic();
+    if (typeof playRadioAtIndex === "function") {
+      playRadioAtIndex(state.radioIndex >= 0 ? state.radioIndex : 0);
+    }
+  } else if (nextMode === "podcast") {
+    hardStopRadio();
+    ensurePodcastsLoaded().then(() => {
+      if (state.podcasts.length) playPodcastAtIndex(state.podcastIndex >= 0 ? state.podcastIndex : 0);
+    });
+  } else if (nextMode === "book") {
+    hardStopRadio();
+    ensureBooksLoaded().then(() => {
+      if (state.books.length) playBookAtIndex(state.bookIndex >= 0 ? state.bookIndex : 0);
+    });
+  } else {
+    hardStopRadio();
+    if (state.songs.length) {
+      playSongAtIndex(state.lastSongIndex >= 0 ? state.lastSongIndex : 0);
+    }
+  }
+}
+
+window.setActivePlaybackMode = setActivePlaybackMode;
+
 function syncPlayerModeControls(isRadio) {
   ["loopBtn", "shuffleBtn", "offlineBtn", "rew10Btn", "fwd10Btn"].forEach(id => {
     const el = document.getElementById(id);
@@ -233,7 +379,7 @@ function resolveSongArtwork(song) {
 }
 
 function savePlaybackState() {
-  if (state.isRadioMode || state.currentIndex < 0 || !state.songs[state.currentIndex]) return;
+  if (state.isRadioMode || state.activeMode !== "music" || state.currentIndex < 0 || !state.songs[state.currentIndex]) return;
   const song = state.songs[state.currentIndex];
   try {
     localStorage.setItem("admusic_last_played", JSON.stringify({
@@ -244,7 +390,7 @@ function savePlaybackState() {
 }
 
 async function restoreLastPlayedTrack() {
-  if (state.isPlaying || state.isRadioMode || !state.songs.length) return;
+  if (state.isPlaying || state.isRadioMode || state.activeMode !== "music" || !state.songs.length) return;
   const raw = localStorage.getItem("admusic_last_played");
   if (!raw) return;
 
@@ -388,6 +534,97 @@ async function handleAuth() {
       btnEl.textContent = "Continue";
     }
   }
+}
+
+/* ==================== PODCAST & E-BOOKS LOADERS ==================== */
+async function ensurePodcastsLoaded() {
+  if (state.podcasts.length) return state.podcasts;
+  if (typeof window.loadPodcastItems === "function") {
+    const items = await window.loadPodcastItems();
+    state.podcasts = (items || []).map((p, i) => ({
+      id: p.id || `pod_${i}`,
+      title: p.title || `Episode ${i + 1}`,
+      artist: p.author || p.artist || "Podcast",
+      album: p.series || p.album || "Podcast Series",
+      language: detectLanguage(`${p.language || ""} ${p.series || ""} ${p.title || ""}`),
+      category: p.category || "Podcast",
+      url: p.url || p.audioUrl || "",
+      audioUrl: p.url || p.audioUrl || "",
+      coverUrl: p.artwork || p.coverUrl || "./radio-thumbs/logo.png"
+    }));
+  }
+  return state.podcasts;
+}
+
+async function ensureBooksLoaded() {
+  if (state.books.length) return state.books;
+  if (typeof window.loadBookItems === "function") {
+    const items = await window.loadBookItems();
+    state.books = (items || []).map((b, i) => ({
+      id: b.id || `book_${i}`,
+      title: b.title || `Chapter ${i + 1}`,
+      artist: b.author || b.artist || "Audiobook",
+      album: b.bookTitle || b.album || "E-Book Series",
+      language: detectLanguage(`${b.language || ""} ${b.bookTitle || ""} ${b.title || ""}`),
+      category: b.category || "E-Book",
+      url: b.url || b.audioUrl || "",
+      audioUrl: b.url || b.audioUrl || "",
+      coverUrl: b.artwork || b.coverUrl || "./radio-thumbs/logo.png"
+    }));
+  }
+  return state.books;
+}
+
+async function playPodcastAtIndex(idx) {
+  await ensurePodcastsLoaded();
+  if (idx < 0 || idx >= state.podcasts.length) return;
+  const item = state.podcasts[idx];
+  state.podcastIndex = idx;
+  state.activeMode = "podcast";
+  state.isRadioMode = false;
+
+  const titleEl = document.getElementById("playerTitle") || document.getElementById("playerTrackTitle");
+  const artistEl = document.getElementById("playerArtist") || document.getElementById("playerTrackSub");
+  if (titleEl) titleEl.textContent = item.title;
+  if (artistEl) artistEl.textContent = `${item.artist} • ${cleanAlbumName(item.album)}`;
+  updateCoverDisplay(item);
+  renderLibrary();
+
+  const src = item.audioUrl || buildFallbackSongUrl(item);
+  if (!src) return;
+  hardStopRadio();
+  initAudioGraph();
+  if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+  audio.src = src;
+  audio.load();
+  await audio.play();
+  setPlayingState(true);
+}
+
+async function playBookAtIndex(idx) {
+  await ensureBooksLoaded();
+  if (idx < 0 || idx >= state.books.length) return;
+  const item = state.books[idx];
+  state.bookIndex = idx;
+  state.activeMode = "book";
+  state.isRadioMode = false;
+
+  const titleEl = document.getElementById("playerTitle") || document.getElementById("playerTrackTitle");
+  const artistEl = document.getElementById("playerArtist") || document.getElementById("playerTrackSub");
+  if (titleEl) titleEl.textContent = item.title;
+  if (artistEl) artistEl.textContent = `${item.artist} • ${cleanAlbumName(item.album)}`;
+  updateCoverDisplay(item);
+  renderLibrary();
+
+  const src = item.audioUrl || buildFallbackSongUrl(item);
+  if (!src) return;
+  hardStopRadio();
+  initAudioGraph();
+  if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+  audio.src = src;
+  audio.load();
+  await audio.play();
+  setPlayingState(true);
 }
 
 /* ==================== LIBRARY LOADER, FILTERS & RENDER ==================== */
@@ -536,7 +773,6 @@ function applyLanguageAndCategoryFilter(shouldPrompt = false) {
 
   renderQuickFilterChips();
   renderLibrary();
-  if (typeof renderRadioList === "function") renderRadioList();
   if (state.serverReady && typeof autoCacheCategoryAlbums === "function") autoCacheCategoryAlbums(3);
   if (shouldPrompt) showPreferenceModal();
 }
@@ -613,6 +849,50 @@ function renderQuickFilterChips() {
   }
 
   chipBar.style.cssText = "display:flex;flex-wrap:nowrap;align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;min-height:40px;padding:6px 4px 10px;margin-bottom:4px;flex-shrink:0;scrollbar-width:none;";
+
+  if (state.activeMode === "radio") {
+    const radioCats = ["All", "Hindi", "Marathi", "Punjabi", "English", "South", "Bengali"];
+    chipBar.innerHTML = radioCats.map(c =>
+      `<button type="button" class="ad-chip ${state.radioLangFilter === c ? "active" : ""}" data-rlang="${c}" style="flex-shrink:0;height:28px;line-height:16px;">${c}</button>`
+    ).join("");
+    chipBar.querySelectorAll("[data-rlang]").forEach(btn => {
+      btn.onclick = () => {
+        state.radioLangFilter = btn.dataset.rlang;
+        renderQuickFilterChips();
+        renderLibrary();
+      };
+    });
+    return;
+  }
+
+  if (state.activeMode === "podcast") {
+    chipBar.innerHTML = LANGUAGES.map(l =>
+      `<button type="button" class="ad-chip ${state.podcastLangFilter === l ? "active" : ""}" data-plang="${l}" style="flex-shrink:0;height:28px;line-height:16px;">${l}</button>`
+    ).join("");
+    chipBar.querySelectorAll("[data-plang]").forEach(btn => {
+      btn.onclick = () => {
+        state.podcastLangFilter = btn.dataset.plang;
+        renderQuickFilterChips();
+        renderLibrary();
+      };
+    });
+    return;
+  }
+
+  if (state.activeMode === "book") {
+    chipBar.innerHTML = LANGUAGES.map(l =>
+      `<button type="button" class="ad-chip ${state.bookLangFilter === l ? "active" : ""}" data-blang="${l}" style="flex-shrink:0;height:28px;line-height:16px;">${l}</button>`
+    ).join("");
+    chipBar.querySelectorAll("[data-blang]").forEach(btn => {
+      btn.onclick = () => {
+        state.bookLangFilter = btn.dataset.blang;
+        renderQuickFilterChips();
+        renderLibrary();
+      };
+    });
+    return;
+  }
+
   chipBar.innerHTML = LANGUAGES.map(l => `<button type="button" class="ad-chip ${state.selectedLang === l ? "active" : ""}" data-lang="${l}" style="flex-shrink:0;height:28px;line-height:16px;">${l}</button>`).join("") +
     `<button type="button" class="ad-chip" id="moreCatChipBtn" style="flex-shrink:0;height:28px;line-height:16px;border-color:#a855f7;color:#e9d5ff;">⚙ ${state.selectedCategory}</button>`;
 
@@ -627,7 +907,7 @@ function renderQuickFilterChips() {
   if (moreBtn) moreBtn.onclick = showPreferenceModal;
 }
 
-/* ==================== SONG PLAYBACK & LIBRARY ==================== */
+/* ==================== SONG PLAYBACK & DYNAMIC 4-MODE LIBRARY ==================== */
 async function playSongAtIndex(idx) {
   if (idx < 0 || idx >= state.songs.length) return;
   const token = ++state.playToken;
@@ -645,11 +925,11 @@ async function playSongAtIndex(idx) {
   }
 
   hardStopRadio();
+  state.activeMode = "music";
   state.currentIndex = idx;
   state.lastSongIndex = idx;
   state.isRadioMode = false;
   state.radioIndex = -1;
-  if (typeof syncModeSwitchUI === "function") syncModeSwitchUI(false);
   syncPlayerModeControls(false);
   audio.crossOrigin = "anonymous";
   state.silenceCounter = 0;
@@ -662,13 +942,9 @@ async function playSongAtIndex(idx) {
     artistEl.innerHTML = `<span class="ad-status-dot ad-dot-connecting"></span><strong style="color:#facc15;">CONNECTING</strong> • ${cleanAlbumName(song.album)}`;
   }
 
-  const infoBanner = document.getElementById("radioInfoBanner");
-  if (infoBanner) infoBanner.style.display = "none";
-
   updateCoverDisplay(song);
   updateUtilityStates(song);
   renderLibrary();
-  if (typeof renderRadioList === "function") renderRadioList();
 
   try {
     let src = "";
@@ -745,7 +1021,6 @@ function updateCoverDisplay(song) {
 function setPlayingState(playing) {
   state.isPlaying = playing;
   document.getElementById("playPauseBtn")?.classList.toggle("playing", playing);
-  if (typeof renderRadioList === "function") renderRadioList();
   renderLibrary();
   if (playing && typeof startVisualizerLoop === "function") startVisualizerLoop();
 }
@@ -758,13 +1033,227 @@ function cleanAlbumName(raw) {
   return shortName.length > 24 ? shortName.slice(0, 22) + "…" : shortName;
 }
 
+function renderRadioStationsInLibrary(container, query) {
+  const allRadios = typeof getVisibleRadios === "function"
+    ? getVisibleRadios()
+    : (state.radios || []).filter(r => !state.hiddenRadios.has(r.id || r.name));
+
+  let list = allRadios;
+  if (state.subTab === "favorites") {
+    list = list.filter(r => state.favoriteRadios.has(r.id || r.name));
+  }
+  if (state.radioLangFilter && state.radioLangFilter !== "All") {
+    list = list.filter(r => {
+      const meta = `${r.name || ""} ${r.language || ""} ${r.genre || ""} ${r.category || ""}`;
+      return detectLanguage(meta).toLowerCase() === state.radioLangFilter.toLowerCase() ||
+             meta.toLowerCase().includes(state.radioLangFilter.toLowerCase());
+    });
+  }
+  if (query) {
+    list = list.filter(r =>
+      (r.name || "").toLowerCase().includes(query) ||
+      (r.genre || r.category || "").toLowerCase().includes(query)
+    );
+  }
+
+  list.forEach((station, idx) => {
+    const radKey = station.id || station.name;
+    const isFav = state.favoriteRadios.has(radKey);
+    const isCurrent = state.isRadioMode && state.radioIndex === idx;
+    const thumb = station.logo || station.coverUrl || "./radio-thumbs/logo.png";
+
+    const card = document.createElement("div");
+    card.className = "radio-neon-card" + (isCurrent ? " now-active" : "");
+    card.innerHTML = `
+      <img class="item-thumb" src="${thumb}" onerror="this.src='./radio-thumbs/logo.png'" alt="${station.name}" />
+      <div class="item-info">
+        <div class="item-title">${station.name}</div>
+        <div class="item-sub">🎵 ${station.genre || station.category || "Live Radio"} • ${station.bitrate || "96 Kbps"}</div>
+      </div>
+      <div class="radio-actions">
+        <button type="button" class="radio-icon-btn fav-btn ${isFav ? "active" : ""}" title="Favorite">♥</button>
+        <button type="button" class="radio-icon-btn play-btn" title="Play Radio">${isCurrent && state.isPlaying ? "❚❚" : "▶"}</button>
+        <button type="button" class="radio-icon-btn close-btn" title="Remove">✕</button>
+      </div>
+    `;
+
+    card.querySelector(".fav-btn").onclick = e => {
+      e.stopPropagation();
+      if (state.favoriteRadios.has(radKey)) state.favoriteRadios.delete(radKey);
+      else state.favoriteRadios.add(radKey);
+      localStorage.setItem("admusic_fav_radios", JSON.stringify([...state.favoriteRadios]));
+      renderLibrary();
+    };
+
+    const startStation = () => {
+      if (typeof playRadioAtIndex === "function") {
+        playRadioAtIndex(idx);
+      } else {
+        hardStopMusic();
+        state.isRadioMode = true;
+        state.radioIndex = idx;
+        radioAudio.src = station.streamUrl || station.url;
+        radioAudio.play().then(() => setPlayingState(true)).catch(() => {});
+      }
+      switchTab("playerTab");
+    };
+
+    card.querySelector(".play-btn").onclick = e => { e.stopPropagation(); startStation(); };
+    card.querySelector(".item-info").onclick = startStation;
+
+    card.querySelector(".close-btn").onclick = e => {
+      e.stopPropagation();
+      state.hiddenRadios.add(radKey);
+      localStorage.setItem("admusic_hidden_radios", JSON.stringify([...state.hiddenRadios]));
+      renderLibrary();
+    };
+
+    container.appendChild(card);
+  });
+}
+
+function renderMediaItemsLibrary(container, items, modeType, query) {
+  const backBar = document.getElementById("albumBackBar");
+  const langFilter = modeType === "podcast" ? state.podcastLangFilter : modeType === "book" ? state.bookLangFilter : "All";
+
+  let filtered = items;
+  if (langFilter !== "All") {
+    filtered = filtered.filter(it => (it.language || "").toLowerCase() === langFilter.toLowerCase());
+  }
+
+  if (state.subTab === "albums" && !state.selectedAlbum && !query) {
+    backBar?.classList.add("hidden");
+    const albumMap = new Map();
+    filtered.forEach(s => {
+      const name = cleanAlbumName(s.album);
+      if (!albumMap.has(name)) albumMap.set(name, []);
+      albumMap.get(name).push(s);
+    });
+
+    albumMap.forEach((tracks, albumName) => {
+      const cover = resolveSongArtwork(tracks[0]);
+      const offlineCnt = tracks.filter(t => state.offlineIds.has(t.id)).length;
+      const row = document.createElement("div");
+      row.className = "album-item";
+      row.innerHTML = `
+        <img class="item-thumb" src="${cover}" onerror="this.src='./radio-thumbs/logo.png'" />
+        <div class="item-info">
+          <div class="item-title">📁 ${albumName}</div>
+          <div class="item-sub">${tracks.length} items • ⬇${offlineCnt}</div>
+        </div>
+        <div class="item-actions">
+          <button type="button" class="mini-btn play-alb-btn" title="Play All">▶</button>
+          <button type="button" class="mini-btn dl-alb-btn" title="Download Album">⬇</button>
+        </div>
+      `;
+      row.querySelector(".item-info").onclick = () => { state.selectedAlbum = albumName; renderLibrary(); };
+      row.querySelector(".play-alb-btn").onclick = e => {
+        e.stopPropagation();
+        const firstIdx = items.findIndex(x => cleanAlbumName(x.album) === albumName);
+        if (firstIdx !== -1) {
+          if (modeType === "podcast") playPodcastAtIndex(firstIdx);
+          else playBookAtIndex(firstIdx);
+          switchTab("playerTab");
+        }
+      };
+      row.querySelector(".dl-alb-btn").onclick = e => {
+        e.stopPropagation();
+        if (typeof downloadAlbumOffline === "function") downloadAlbumOffline(albumName, tracks);
+      };
+      container.appendChild(row);
+    });
+    return;
+  }
+
+  if (state.subTab === "albums" && state.selectedAlbum) {
+    backBar?.classList.remove("hidden");
+    const albTitle = document.getElementById("activeAlbumTitle");
+    if (albTitle) albTitle.textContent = state.selectedAlbum;
+  } else {
+    backBar?.classList.add("hidden");
+  }
+
+  let list = filtered;
+  if (state.subTab === "favorites") list = list.filter(s => state.favorites.has(s.id));
+  if (state.subTab === "offline") list = list.filter(s => state.offlineIds.has(s.id));
+  if (state.subTab === "albums" && state.selectedAlbum) list = list.filter(s => cleanAlbumName(s.album) === state.selectedAlbum);
+  if (query) {
+    list = list.filter(s =>
+      (s.title || "").toLowerCase().includes(query) ||
+      (s.artist || "").toLowerCase().includes(query) ||
+      cleanAlbumName(s.album).toLowerCase().includes(query)
+    );
+  }
+
+  list.forEach(item => {
+    const globalIdx = items.findIndex(x => x.id === item.id);
+    const isCurrent = (modeType === "podcast" && state.podcastIndex === globalIdx) ||
+                      (modeType === "book" && state.bookIndex === globalIdx);
+    const isOffline = state.offlineIds.has(item.id);
+    const row = document.createElement("div");
+    row.className = "track-item" + (isCurrent ? " now-active" : "");
+    row.innerHTML = `
+      <img class="item-thumb" src="${resolveSongArtwork(item)}" onerror="this.src='./radio-thumbs/logo.png'" />
+      <div class="item-info">
+        <div class="item-title">${item.title}</div>
+        <div class="item-sub">${cleanAlbumName(item.album)} ${isOffline ? "• Offline" : ""}</div>
+      </div>
+      <div class="item-actions">
+        <button type="button" class="mini-btn dl-item-btn" title="Download">⬇</button>
+        <button type="button" class="mini-btn fav-row-btn">${state.favorites.has(item.id) ? "♥" : "♡"}</button>
+      </div>
+    `;
+    row.querySelector(".item-info").onclick = () => {
+      if (modeType === "podcast") playPodcastAtIndex(globalIdx);
+      else playBookAtIndex(globalIdx);
+      switchTab("playerTab");
+    };
+    row.querySelector(".dl-item-btn").onclick = e => {
+      e.stopPropagation();
+      if (typeof downloadAlbumOffline === "function") downloadAlbumOffline(item.title, [item]);
+    };
+    row.querySelector(".fav-row-btn").onclick = e => {
+      e.stopPropagation();
+      toggleFavorite(item.id);
+    };
+    container.appendChild(row);
+  });
+}
+
 function renderLibrary() {
   const container = document.getElementById("tracksListContainer");
   const query = (document.getElementById("searchInput")?.value || "").trim().toLowerCase();
   const backBar = document.getElementById("albumBackBar");
   if (!container) return;
+  container.classList.toggle("grid-view", state.viewLayout === "grid");
   container.innerHTML = "";
 
+  // Mode 2: RADIO STATIONS
+  if (state.activeMode === "radio") {
+    backBar?.classList.add("hidden");
+    renderRadioStationsInLibrary(container, query);
+    return;
+  }
+
+  // Mode 3: PODCAST
+  if (state.activeMode === "podcast") {
+    ensurePodcastsLoaded().then(items => {
+      container.innerHTML = "";
+      renderMediaItemsLibrary(container, items, "podcast", query);
+    });
+    return;
+  }
+
+  // Mode 4: E-BOOKS
+  if (state.activeMode === "book") {
+    ensureBooksLoaded().then(items => {
+      container.innerHTML = "";
+      renderMediaItemsLibrary(container, items, "book", query);
+    });
+    return;
+  }
+
+  // Mode 1: MUSIC TRACKS & ALBUMS
   const currentSong = !state.isRadioMode && state.currentIndex >= 0 ? state.songs[state.currentIndex] : null;
   const activeAlbumName = currentSong ? cleanAlbumName(currentSong.album) : null;
 
@@ -778,7 +1267,7 @@ function renderLibrary() {
     });
 
     albumMap.forEach((tracks, albumName) => {
-      const cover = tracks.find(t => resolveSongArtwork(t)) ? resolveSongArtwork(tracks.find(t => resolveSongArtwork(t))) : "";
+      const cover = resolveSongArtwork(tracks[0]);
       const isAlbumPlaying = activeAlbumName === albumName;
       const offlineCnt = tracks.filter(t => state.offlineIds.has(t.id)).length;
       const row = document.createElement("div");
@@ -845,12 +1334,16 @@ function renderLibrary() {
         <div class="item-sub">${cleanAlbumName(song.album)} ${isOffline ? "• Ready" : ""}</div>
       </div>
       <div class="item-actions">
-        ${isOffline ? `<button type="button" class="mini-btn del-off-btn" title="Remove Offline">🗑</button>` : ""}
+        ${isOffline ? `<button type="button" class="mini-btn del-off-btn" title="Remove Offline">🗑</button>` : `<button type="button" class="mini-btn dl-track-btn" title="Download">⬇</button>`}
         <button type="button" class="mini-btn fav-row-btn">${state.favorites.has(song.id) ? "♥" : "♡"}</button>
       </div>
     `;
     row.querySelector(".item-info").onclick = () => { playSongAtIndex(globalIdx); switchTab("playerTab"); };
     row.querySelector(".fav-row-btn").onclick = () => toggleFavorite(song.id);
+    row.querySelector(".dl-track-btn")?.addEventListener("click", e => {
+      e.stopPropagation();
+      if (typeof downloadAlbumOffline === "function") downloadAlbumOffline(song.title, [song]);
+    });
     row.querySelector(".del-off-btn")?.addEventListener("click", () => {
       if (typeof removeOfflineSong === "function") removeOfflineSong(song.id);
     });
@@ -904,8 +1397,16 @@ function pickSmartNextSong() {
 }
 
 function playNextTrack() {
-  if (state.isRadioMode) {
+  if (state.activeMode === "radio" || state.isRadioMode) {
     if (typeof playRadioAtIndex === "function") playRadioAtIndex(state.radioIndex + 1);
+    return;
+  }
+  if (state.activeMode === "podcast") {
+    if (state.podcasts.length) playPodcastAtIndex((state.podcastIndex + 1) % state.podcasts.length);
+    return;
+  }
+  if (state.activeMode === "book") {
+    if (state.books.length) playBookAtIndex((state.bookIndex + 1) % state.books.length);
     return;
   }
   if (!state.songs.length) return;
@@ -919,7 +1420,19 @@ function playNextTrack() {
 
 /* ==================== CORE EVENT BINDINGS ==================== */
 function bindCoreEvents() {
-  document.querySelectorAll(".nav-tab").forEach(btn => { btn.onclick = () => switchTab(btn.dataset.tab); });
+  document.querySelectorAll(".nav-tab").forEach(btn => {
+    btn.onclick = () => switchTab(btn.dataset.tab);
+  });
+
+  // 4-Mode Buttons on Player
+  document.querySelectorAll("[data-mode-btn]").forEach(btn => {
+    btn.onclick = () => setActivePlaybackMode(btn.dataset.modeBtn, true);
+  });
+
+  // List / Grid View Toggle
+  document.getElementById("viewListBtn")?.addEventListener("click", () => applyViewLayout("list"));
+  document.getElementById("viewGridBtn")?.addEventListener("click", () => applyViewLayout("grid"));
+
   document.getElementById("authSubmitBtn")?.addEventListener("click", handleAuth);
   document.querySelectorAll(".sub-tab").forEach(btn => {
     btn.onclick = () => {
@@ -932,36 +1445,18 @@ function bindCoreEvents() {
   });
 
   document.getElementById("backToAlbumsBtn")?.addEventListener("click", () => { state.selectedAlbum = null; renderLibrary(); });
+  document.getElementById("downloadOpenedAlbumBtn")?.addEventListener("click", () => {
+    if (!state.selectedAlbum) return;
+    const pool = state.activeMode === "podcast" ? state.podcasts : state.activeMode === "book" ? state.books : state.songs;
+    const tracks = pool.filter(s => cleanAlbumName(s.album) === state.selectedAlbum);
+    if (tracks.length && typeof downloadAlbumOffline === "function") {
+      downloadAlbumOffline(state.selectedAlbum, tracks);
+    }
+  });
   document.getElementById("searchInput")?.addEventListener("input", renderLibrary);
 
-  const reactorToggle = document.getElementById("modeReactorToggle");
-  if (reactorToggle) {
-    reactorToggle.onchange = () => {
-      if (reactorToggle.checked) {
-        hardStopMusic();
-        if (typeof playRadioAtIndex === "function") playRadioAtIndex(state.radioIndex >= 0 ? state.radioIndex : 0);
-      } else {
-        hardStopRadio();
-        state.isRadioMode = false;
-        syncPlayerModeControls(false);
-        const infoBanner = document.getElementById("radioInfoBanner");
-        if (infoBanner) infoBanner.style.display = "none";
-        if (state.songs.length) {
-          playSongAtIndex(state.lastSongIndex >= 0 ? state.lastSongIndex : 0);
-        } else {
-          if (typeof syncModeSwitchUI === "function") syncModeSwitchUI(false);
-          const titleEl = document.getElementById("playerTitle") || document.getElementById("playerTrackTitle");
-          const artistEl = document.getElementById("playerArtist") || document.getElementById("playerTrackSub");
-          if (titleEl) titleEl.textContent = "Select a Track";
-          if (artistEl) artistEl.textContent = "AD Music Library";
-          setPlayingState(false);
-        }
-      }
-    };
-  }
-
   document.getElementById("playPauseBtn")?.addEventListener("click", () => {
-    if (state.isRadioMode) {
+    if (state.isRadioMode || state.activeMode === "radio") {
       hardStopMusic();
       if (radioAudio.paused) radioAudio.play().then(() => setPlayingState(true));
       else { clearTimeout(window._radioLoadTimer); radioAudio.pause(); setPlayingState(false); }
@@ -969,6 +1464,19 @@ function bindCoreEvents() {
     }
 
     hardStopRadio();
+    if (state.activeMode === "podcast") {
+      if (state.podcastIndex === -1 && state.podcasts.length) { playPodcastAtIndex(0); return; }
+      if (audio.paused) audio.play().then(() => setPlayingState(true));
+      else { audio.pause(); setPlayingState(false); }
+      return;
+    }
+    if (state.activeMode === "book") {
+      if (state.bookIndex === -1 && state.books.length) { playBookAtIndex(0); return; }
+      if (audio.paused) audio.play().then(() => setPlayingState(true));
+      else { audio.pause(); setPlayingState(false); }
+      return;
+    }
+
     if (state.currentIndex === -1 && state.songs.length) { playSongAtIndex(0); return; }
     if (!audio.src && state.songs[state.currentIndex]) { playSongAtIndex(state.currentIndex); return; }
     if (audio.paused) audio.play().then(() => setPlayingState(true));
@@ -976,56 +1484,24 @@ function bindCoreEvents() {
   });
 
   document.getElementById("prevBtn")?.addEventListener("click", () => {
-    if (state.isRadioMode) { if (typeof playRadioAtIndex === "function") playRadioAtIndex(state.radioIndex - 1); return; }
+    if (state.isRadioMode || state.activeMode === "radio") {
+      if (typeof playRadioAtIndex === "function") playRadioAtIndex(state.radioIndex - 1);
+      return;
+    }
+    if (state.activeMode === "podcast" && state.podcasts.length) {
+      playPodcastAtIndex((state.podcastIndex - 1 + state.podcasts.length) % state.podcasts.length);
+      return;
+    }
+    if (state.activeMode === "book" && state.books.length) {
+      playBookAtIndex((state.bookIndex - 1 + state.books.length) % state.books.length);
+      return;
+    }
     if (state.songs.length) playSongAtIndex((state.currentIndex - 1 + state.songs.length) % state.songs.length);
   });
 
   document.getElementById("nextBtn")?.addEventListener("click", playNextTrack);
   document.getElementById("rew10Btn")?.addEventListener("click", () => { if (!state.isRadioMode) audio.currentTime = Math.max(0, audio.currentTime - 10); });
   document.getElementById("fwd10Btn")?.addEventListener("click", () => { if (!state.isRadioMode) audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 10); });
-
-  document.getElementById("shuffleBtn")?.addEventListener("click", () => {
-    if (state.isRadioMode) return;
-    state.shuffle = !state.shuffle;
-    document.getElementById("shuffleBtn")?.classList.toggle("active-state", state.shuffle);
-  });
-
-  document.getElementById("loopBtn")?.addEventListener("click", () => {
-    if (state.isRadioMode) return;
-    state.loop = !state.loop;
-    audio.loop = state.loop;
-    document.getElementById("loopBtn")?.classList.toggle("active-state", state.loop);
-  });
-
-  document.getElementById("favBtn")?.addEventListener("click", () => {
-    if (state.isRadioMode) {
-      const list = typeof getVisibleRadios === "function" ? getVisibleRadios() : [];
-      const rad = list[state.radioIndex];
-      if (rad && typeof toggleFavoriteRadio === "function") toggleFavoriteRadio(rad.id || rad.name);
-      return;
-    }
-    const s = state.songs[state.currentIndex];
-    if (s) toggleFavorite(s.id);
-  });
-
-  document.getElementById("offlineBtn")?.addEventListener("click", () => { if (typeof saveCurrentOffline === "function") saveCurrentOffline(); });
-  document.getElementById("volToggleBtn")?.addEventListener("click", () => {
-    syncPlayerModeControls(state.isRadioMode);
-    document.getElementById("volumeDrawer")?.classList.toggle("hidden");
-  });
-
-  const volSlider = document.getElementById("volSlider");
-  if (volSlider) {
-    volSlider.oninput = e => {
-      const val = Math.max(0, Math.min(100, Number(e.target.value)));
-      const lbl = document.getElementById("volVal");
-      if (lbl) lbl.textContent = val + "%";
-      const ratio = val / 100;
-      if (state.isRadioMode) { radioAudio.volume = ratio; return; }
-      initAudioGraph();
-      applyGainValue(ratio, false);
-    };
-  }
 
   const seekSlider = document.getElementById("seekSlider");
   if (seekSlider) {
