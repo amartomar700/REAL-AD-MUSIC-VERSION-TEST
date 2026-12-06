@@ -1,0 +1,31 @@
+<link rel="stylesheet" href="./styles/tracks.css" />
+
+<section id="tracksTab" class="tab-view">
+  <div class="tracks-panel">
+    <div class="tracks-search-bar">
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Search songs, artists, or albums..."
+        autocomplete="off"
+      />
+      <button type="button" id="clearTrackSearchBtn" class="tracks-clear-btn">Clear</button>
+    </div>
+
+    <div class="tracks-filter-row">
+      <button type="button" class="tracks-filter-btn sub-tab active" data-sub="all">All</button>
+      <button type="button" class="tracks-filter-btn sub-tab" data-sub="albums">Albums</button>
+      <button type="button" class="tracks-filter-btn sub-tab" data-sub="favorites">Favorites</button>
+      <button type="button" class="tracks-filter-btn sub-tab" data-sub="offline">Offline</button>
+    </div>
+
+    <div id="albumBackBar" class="album-back-bar hidden">
+      <button type="button" id="backToAlbumsBtn" class="tracks-clear-btn">← Albums</button>
+      <span id="activeAlbumTitle"></span>
+    </div>
+
+    <div id="tracksListContainer" class="tracks-list-container">
+      <div class="loading-tracks-msg">Loading tracks...</div>
+    </div>
+  </div>
+</section>
