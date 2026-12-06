@@ -23,7 +23,7 @@
           <span id="playerCategoryPill">All • All</span>
         </div>
 
-        <div class="mode-switch-box mode-switch-4" role="group" aria-label="Playback Modes">
+        <div class="mode-switch-box" role="group" aria-label="Playback Modes">
           <button type="button" id="seg-music-btn" class="mode-seg-btn active" data-mode-btn="music">MUSIC</button>
           <button type="button" id="seg-radio-btn" class="mode-seg-btn" data-mode-btn="radio">RADIO</button>
           <button type="button" id="seg-podcast-btn" class="mode-seg-btn" data-mode-btn="podcast">PODCAST</button>
@@ -43,13 +43,60 @@
       <span id="boostVolLabel" class="vol-edge-label">100%</span>
     </div>
 
-    <div class="player-action-bar">
-      <button type="button" id="muteBtn" class="action-circle-btn" title="Mute / Unmute" aria-pressed="false">🔊</button>
-      <button type="button" id="repeatBtn" class="action-circle-btn" data-repeat-state="off" title="Repeat: Off / One / Album">🔁</button>
-      <button type="button" id="shuffleBtn" class="action-circle-btn" aria-pressed="false" title="Shuffle">🔀</button>
-      <button type="button" id="favTrackBtn" class="action-circle-btn" aria-pressed="false" title="Like">♥</button>
-      <button type="button" id="saveOfflineBtn" class="action-circle-btn" title="Offline">⬇</button>
-      <button type="button" id="queueBtn" class="action-circle-btn" title="Queue">⤴</button>
+    <!-- AD MUSIC - PREMIUM CONTROL BAR -->
+    <div class="ad-control-panel" id="adPremiumControlBar">
+      <button type="button" class="ad-btn" id="muteBtn" title="Mute">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9v6h4l5 4V5L8 9H4"/>
+          <path d="M16 9a5 5 0 0 1 0 6"/>
+          <path d="M19 6a9 9 0 0 1 0 12"/>
+        </svg>
+      </button>
+
+      <button type="button" class="ad-btn" id="repeatBtn" title="Repeat OFF">
+        <svg viewBox="0 0 24 24">
+          <path d="M17 2l4 4-4 4"/>
+          <path d="M3 11V9a3 3 0 0 1 3-3h15"/>
+          <path d="M7 22l-4-4 4-4"/>
+          <path d="M21 13v2a3 3 0 0 1-3 3H3"/>
+        </svg>
+        <span class="ad-mini-label" id="repeatLabel">OFF</span>
+      </button>
+
+      <button type="button" class="ad-btn" id="shuffleBtn" title="Shuffle">
+        <svg viewBox="0 0 24 24">
+          <path d="M16 3h5v5"/>
+          <path d="M4 20 21 3"/>
+          <path d="M21 16v5h-5"/>
+          <path d="m15 15 6 6"/>
+          <path d="m4 4 5 5"/>
+        </svg>
+      </button>
+
+      <button type="button" class="ad-btn" id="likeBtn" title="Favourite">
+        <svg viewBox="0 0 24 24">
+          <path class="heart-icon"
+           d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/>
+        </svg>
+      </button>
+
+      <button type="button" class="ad-btn" id="downloadBtn" title="Download">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 3v12"/>
+          <path d="m7 10 5 5 5-5"/>
+          <path d="M5 20h14"/>
+        </svg>
+      </button>
+
+      <button type="button" class="ad-btn" id="cutterBtn" title="Ringtone Cutter">
+        <svg viewBox="0 0 24 24">
+          <circle cx="6" cy="6" r="3"/>
+          <circle cx="6" cy="18" r="3"/>
+          <path d="m8.2 8.2 12 12"/>
+          <path d="m14 10 6-6"/>
+          <path d="M8.2 15.8 12 12"/>
+        </svg>
+      </button>
     </div>
 
     <div class="player-seek-row">
@@ -67,3 +114,386 @@
     </div>
   </div>
 </section>
+
+<!-- RINGTONE CUTTER MODAL -->
+<div class="cutter-overlay" id="cutterModal">
+  <div class="cutter-box">
+    <div class="cutter-header">
+      <div>
+        <h3>Ringtone Cutter</h3>
+        <p>CREATE YOUR OWN RINGTONE</p>
+      </div>
+      <button type="button" class="cutter-close" id="closeCutter">×</button>
+    </div>
+
+    <div class="cutter-wave">
+      <div class="wave-bars" id="waveBars"></div>
+    </div>
+
+    <div class="time-inputs">
+      <div>
+        <label for="startTime">START TIME (SEC)</label>
+        <input type="number" id="startTime" value="0" min="0" step="0.1" />
+      </div>
+      <div>
+        <label for="endTime">END TIME (SEC)</label>
+        <input type="number" id="endTime" value="30" min="0" step="0.1" />
+      </div>
+    </div>
+
+    <div class="cutter-duration">
+      Selected Duration: <strong id="durationText">30.0 SEC</strong>
+    </div>
+
+    <div class="cutter-actions">
+      <button type="button" id="previewCut" class="cut-preview">▶ PREVIEW</button>
+      <button type="button" id="exportCut" class="cut-export">↓ EXPORT RINGTONE</button>
+    </div>
+
+    <p class="cutter-note" id="cutterStatus">
+      Select the start and end time of your ringtone.
+    </p>
+  </div>
+</div>
+
+<script>
+(() => {
+  const getAudio = () =>
+    document.getElementById("audioPlayer") ||
+    document.getElementById("adMainAudio") ||
+    document.querySelector("audio");
+
+  const $ = id => document.getElementById(id);
+
+  // MUTE / UNMUTE
+  $("muteBtn")?.addEventListener("click", () => {
+    const audio = getAudio();
+    if (!audio) return;
+    audio.muted = !audio.muted;
+    if (window.AD_STATE) window.AD_STATE.muted = audio.muted;
+    $("muteBtn").classList.toggle("active", audio.muted);
+  });
+
+  // REPEAT OFF -> ALL -> ONE -> OFF
+  let repeatMode = 0;
+  const repeatNames = ["OFF", "ALL", "ONE"];
+
+  $("repeatBtn")?.addEventListener("click", () => {
+    const audio = getAudio();
+    repeatMode = (repeatMode + 1) % 3;
+    const modeName = repeatNames[repeatMode];
+
+    if ($("repeatLabel")) $("repeatLabel").textContent = modeName;
+    $("repeatBtn").classList.toggle("active", repeatMode !== 0);
+    $("repeatBtn").title = "Repeat " + modeName;
+
+    if (audio) audio.loop = repeatMode === 2;
+    if (window.AD_STATE) {
+      window.AD_STATE.repeatMode = modeName.toLowerCase();
+    }
+
+    window.dispatchEvent(new CustomEvent("admusic:repeat", {
+      detail: { mode: modeName }
+    }));
+  });
+
+  // REPEAT ALL: PLAY NEXT TRACK
+  document.addEventListener("ended", e => {
+    if (e.target && e.target.tagName === "AUDIO" && repeatMode === 1) {
+      if (typeof window.playNextTrack === "function") {
+        window.playNextTrack();
+      } else {
+        window.dispatchEvent(new CustomEvent("admusic:next-track"));
+      }
+    }
+  }, true);
+
+  // SHUFFLE
+  let shuffleOn = false;
+
+  $("shuffleBtn")?.addEventListener("click", () => {
+    shuffleOn = !shuffleOn;
+    $("shuffleBtn").classList.toggle("active", shuffleOn);
+    if (window.AD_STATE) window.AD_STATE.shuffle = shuffleOn;
+
+    window.dispatchEvent(new CustomEvent("admusic:shuffle", {
+      detail: { enabled: shuffleOn }
+    }));
+  });
+
+  // LIKE / FAVOURITE
+  function getTrackKey() {
+    const audio = getAudio();
+    const st = window.AD_STATE || {};
+    if (st.mode === "podcast" && st.currentPodcast) return st.currentPodcast.id || st.currentPodcast.title;
+    if (st.mode === "book" && st.currentBook) return st.currentBook.id || st.currentBook.title;
+    if (st.mode === "radio" && st.currentStation) return st.currentStation.id || st.currentStation.name;
+    if (st.currentTrack) return st.currentTrack.id || st.currentTrack.title;
+    return (audio && (audio.currentSrc || audio.src)) || "unknown-track";
+  }
+
+  function getLikes() {
+    try {
+      return JSON.parse(localStorage.getItem("ad_music_favs_v1") || "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  function updateLike() {
+    $("likeBtn")?.classList.toggle("liked", getLikes().includes(getTrackKey()));
+  }
+
+  $("likeBtn")?.addEventListener("click", () => {
+    const key = getTrackKey();
+    let likes = getLikes();
+
+    if (likes.includes(key)) {
+      likes = likes.filter(item => item !== key);
+    } else {
+      likes.push(key);
+    }
+
+    localStorage.setItem("ad_music_favs_v1", JSON.stringify(likes));
+    if (window.AD_STATE) window.AD_STATE.favorites = likes;
+    updateLike();
+  });
+
+  document.addEventListener("loadedmetadata", e => {
+    if (e.target && e.target.tagName === "AUDIO") updateLike();
+  }, true);
+  document.addEventListener("emptied", e => {
+    if (e.target && e.target.tagName === "AUDIO") updateLike();
+  }, true);
+  updateLike();
+
+  // DOWNLOAD CURRENT TRACK
+  $("downloadBtn")?.addEventListener("click", async () => {
+    const audio = getAudio();
+    const src = audio && (audio.currentSrc || audio.src);
+
+    if (!src) {
+      alert("No song is currently loaded.");
+      return;
+    }
+
+    try {
+      const response = await fetch(src);
+      if (!response.ok) throw new Error("Download failed");
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "AD-Music-Download";
+      link.click();
+
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+    } catch (_) {
+      window.open(src, "_blank");
+      alert("Direct download may depend on the music server's permissions.");
+    }
+  });
+
+  // RINGTONE CUTTER
+  const modal = $("cutterModal");
+  let previewing = false;
+  let cutStart = 0;
+  let cutEnd = 0;
+
+  if ($("waveBars") && !$("waveBars").childElementCount) {
+    for (let i = 0; i < 75; i++) {
+      const bar = document.createElement("span");
+      bar.style.setProperty("--h", (12 + Math.random() * 48) + "px");
+      $("waveBars").appendChild(bar);
+    }
+  }
+
+  $("cutterBtn")?.addEventListener("click", () => {
+    const audio = getAudio();
+    if (!modal) return;
+    modal.classList.add("show");
+
+    $("startTime").value = 0;
+    $("endTime").value =
+      audio && Number.isFinite(audio.duration)
+        ? Math.min(30, audio.duration).toFixed(1)
+        : 30;
+
+    updateDuration();
+  });
+
+  $("closeCutter")?.addEventListener("click", () => {
+    stopPreview();
+    modal?.classList.remove("show");
+  });
+
+  modal?.addEventListener("click", e => {
+    if (e.target === modal) {
+      stopPreview();
+      modal.classList.remove("show");
+    }
+  });
+
+  function getRange() {
+    const audio = getAudio();
+    const start = Number($("startTime").value);
+    const end = Number($("endTime").value);
+    const duration = audio ? audio.duration : NaN;
+
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      !Number.isFinite(duration) ||
+      start < 0 ||
+      end <= start ||
+      end > duration
+    ) {
+      throw new Error("Please select a valid audio range.");
+    }
+
+    if (end - start > 60) {
+      throw new Error("Ringtone length must be 60 seconds or less.");
+    }
+
+    return { start, end };
+  }
+
+  function updateDuration() {
+    const start = Number($("startTime").value) || 0;
+    const end = Number($("endTime").value) || 0;
+
+    if ($("durationText")) {
+      $("durationText").textContent = Math.max(0, end - start).toFixed(1) + " SEC";
+    }
+  }
+
+  $("startTime")?.addEventListener("input", updateDuration);
+  $("endTime")?.addEventListener("input", updateDuration);
+
+  function stopPreview() {
+    const audio = getAudio();
+    if (previewing && audio) {
+      audio.pause();
+      previewing = false;
+    }
+    audio?.removeEventListener("timeupdate", previewEnd);
+  }
+
+  function previewEnd() {
+    const audio = getAudio();
+    if (audio && audio.currentTime >= cutEnd) {
+      audio.pause();
+      previewing = false;
+      audio.removeEventListener("timeupdate", previewEnd);
+    }
+  }
+
+  $("previewCut")?.addEventListener("click", () => {
+    try {
+      const audio = getAudio();
+      if (!audio) throw new Error("No audio element found.");
+      const range = getRange();
+
+      stopPreview();
+      cutStart = range.start;
+      cutEnd = range.end;
+
+      audio.currentTime = cutStart;
+      previewing = true;
+
+      audio.addEventListener("timeupdate", previewEnd);
+      audio.play();
+
+      if ($("cutterStatus")) $("cutterStatus").textContent = "Playing selected ringtone preview...";
+    } catch (error) {
+      alert(error.message);
+    }
+  });
+
+  // EXPORT WAV
+  $("exportCut")?.addEventListener("click", async () => {
+    let context;
+    const audio = getAudio();
+
+    try {
+      const range = getRange();
+      const src = audio && (audio.currentSrc || audio.src);
+
+      if (!src) throw new Error("No song loaded.");
+
+      $("exportCut").disabled = true;
+      if ($("cutterStatus")) $("cutterStatus").textContent = "Processing audio...";
+
+      const response = await fetch(src);
+      if (!response.ok) throw new Error("Unable to access audio file. Check CORS permissions.");
+
+      const arrayBuffer = await response.arrayBuffer();
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      context = new AudioContextClass();
+      const decoded = await context.decodeAudioData(arrayBuffer);
+
+      if (range.end > decoded.duration) {
+        throw new Error("Selected range exceeds audio duration.");
+      }
+
+      const sampleRate = decoded.sampleRate;
+      const startSample = Math.floor(range.start * sampleRate);
+      const endSample = Math.floor(range.end * sampleRate);
+      const length = endSample - startSample;
+      const channels = Math.min(decoded.numberOfChannels, 2);
+
+      const wavBuffer = new ArrayBuffer(44 + length * channels * 2);
+      const view = new DataView(wavBuffer);
+
+      function writeString(offset, string) {
+        for (let i = 0; i < string.length; i++) {
+          view.setUint8(offset + i, string.charCodeAt(i));
+        }
+      }
+
+      writeString(0, "RIFF");
+      view.setUint32(4, 36 + length * channels * 2, true);
+      writeString(8, "WAVE");
+      writeString(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, channels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * channels * 2, true);
+      view.setUint16(32, channels * 2, true);
+      view.setUint16(34, 16, true);
+      writeString(36, "data");
+      view.setUint32(40, length * channels * 2, true);
+
+      let offset = 44;
+      for (let i = 0; i < length; i++) {
+        for (let ch = 0; ch < channels; ch++) {
+          const sample = decoded.getChannelData(ch)[startSample + i];
+          const value = Math.max(-1, Math.min(1, sample));
+          view.setInt16(offset, value < 0 ? value * 32768 : value * 32767, true);
+          offset += 2;
+        }
+      }
+
+      const blob = new Blob([wavBuffer], { type: "audio/wav" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "AD-Music-Ringtone.wav";
+      link.click();
+
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      if ($("cutterStatus")) $("cutterStatus").textContent = "Ringtone exported successfully!";
+    } catch (error) {
+      if ($("cutterStatus")) $("cutterStatus").textContent = error.message;
+      alert(error.message);
+    } finally {
+      if (context) await context.close();
+      $("exportCut").disabled = false;
+    }
+  });
+})();
+</script>
