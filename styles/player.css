@@ -542,3 +542,36 @@
     padding: 18px;
   }
 }
+/* Active / Pressed state -> RED for all control & transport buttons */
+.ad-btn.active,
+.ad-btn.liked,
+.ad-btn:active {
+  color: #ffffff;
+  border-color: #ef4444;
+  background: radial-gradient(circle at 35% 25%, #ef4444, #7f1d1d 85%);
+  box-shadow:
+    0 0 14px rgba(239, 68, 68, 0.75),
+    0 0 26px rgba(239, 68, 68, 0.35),
+    inset 0 0 10px rgba(254, 202, 202, 0.25);
+}
+
+.ad-btn.active svg,
+.ad-btn.liked svg,
+.ad-btn:active svg {
+  filter: drop-shadow(0 0 6px #fca5a5);
+}
+
+.ad-btn.active .ad-mini-label {
+  color: #fecaca;
+}
+
+#playerTab .transport-step-btn:active,
+#playerTab .transport-step-btn.is-active,
+#playerTab .transport-nav-btn:active,
+#playerTab .transport-nav-btn.is-active {
+  transform: scale(0.94);
+  color: #ffffff;
+  border-color: #ef4444;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.42), rgba(127, 29, 29, 0.55));
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.75);
+}
