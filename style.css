@@ -237,6 +237,19 @@ body {
   flex-shrink: 0;
 }
 
+/* Radio & Media Fallback Badge when image fails */
+.item-thumb-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #e0f2fe;
+  background: radial-gradient(circle at 30% 25%, rgba(56, 232, 255, 0.34), rgba(168, 85, 247, 0.3));
+  border: 1px solid rgba(56, 232, 255, 0.4);
+}
+
 .list-container.grid-view .track-item,
 .list-container.grid-view .album-item,
 .list-container.grid-view .radio-neon-card {
@@ -253,7 +266,41 @@ body {
   border-radius: 12px !important;
 }
 
-.list-container.grid-view .item-actions,
+/* 2 Large End-to-End Buttons Under Album & Track Cards in Grid View */
+.list-container.grid-view .album-item .item-actions,
+.list-container.grid-view .track-item .item-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+  margin-top: 2px !important;
+}
+
+.list-container.grid-view .album-item .mini-btn,
+.list-container.grid-view .track-item .mini-btn {
+  width: 100% !important;
+  height: 40px !important;
+  border-radius: 11px !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.list-container.grid-view .album-item .play-alb-btn {
+  background: linear-gradient(135deg, #14b8a6, #06b6d4) !important;
+  color: #041019 !important;
+  border: none !important;
+  box-shadow: 0 0 12px rgba(20, 184, 166, 0.4) !important;
+}
+
+.list-container.grid-view .album-item .dl-alb-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(56, 232, 255, 0.32) !important;
+  color: #f8fafc !important;
+}
+
 .list-container.grid-view .radio-actions {
   justify-content: center !important;
   width: 100%;
@@ -298,6 +345,23 @@ body {
   border-radius: 9px;
   font-size: 12px;
   cursor: pointer;
+}
+
+.album-item .mini-btn {
+  min-width: 52px;
+  height: 42px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.album-item .play-alb-btn {
+  background: linear-gradient(135deg, #14b8a6, #06b6d4);
+  color: #041019;
+  border: none;
 }
 
 /* NEON RADIO STATION CARD & CUSTOM BUTTONS */
@@ -408,7 +472,7 @@ input:checked + .slider:before {
   transform: translateX(20px);
 }
 
-/* SETTINGS / AUTH / TOAST */
+/* SETTINGS / ADMIN / AUTH / TOAST */
 .card {
   background: var(--card-bg);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -417,6 +481,33 @@ input:checked + .slider:before {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.card input,
+.card select {
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fff;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.profile-row,
+.admin-head,
+.toggle-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.role-badge {
+  background: var(--accent);
+  color: #061415;
+  font-weight: 800;
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 99px;
 }
 
 .btn-primary {
@@ -437,6 +528,60 @@ input:checked + .slider:before {
   border-radius: 10px;
   font-size: 12px;
   cursor: pointer;
+}
+
+.btn-danger {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.btn-row,
+.inline-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.inline-form input {
+  flex: 1;
+  min-width: 120px;
+}
+
+.theme-dots {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  cursor: pointer;
+}
+
+.admin-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  gap: 6px;
 }
 
 .muted {
