@@ -1,4 +1,3 @@
-/* Exact Player layout matching player.jpg */
 #playerTab .player-stage {
   max-width: 520px;
   margin: 0 auto;
@@ -61,7 +60,6 @@
   box-shadow: 0 0 8px #eab308;
 }
 
-/* Single vertical column from top to bottom */
 #playerTab .mode-switch-box {
   display: flex;
   flex-direction: column;
@@ -136,9 +134,7 @@
   transition: color 0.15s ease;
 }
 
-/* 0% to 200% Green -> Yellow/Orange -> Red Volume Slider */
 #playerTab #boostVolSlider {
-  --vol-pct: 50%;
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
@@ -185,8 +181,7 @@
   cursor: pointer;
 }
 
-/* AD MUSIC - PREMIUM CONTROL BAR */
-.ad-control-panel {
+#playerTab .ad-control-panel {
   width: 100%;
   display: flex;
   align-items: center;
@@ -195,15 +190,13 @@
   padding: 10px 6px 18px;
 }
 
-.ad-btn {
+#playerTab .ad-btn {
   width: 52px;
   height: 52px;
   min-width: 52px;
   border-radius: 50%;
   border: 1px solid rgba(43, 190, 255, 0.38);
-  background:
-    radial-gradient(circle at 32% 25%,
-    #274b61 0%, #122a3c 55%, #091522 100%);
+  background: radial-gradient(circle at 32% 25%, #274b61 0%, #122a3c 55%, #091522 100%);
   color: #eaf7ff;
   display: flex;
   align-items: center;
@@ -218,7 +211,7 @@
   transition: 0.25s ease;
 }
 
-.ad-btn svg {
+#playerTab .ad-btn svg {
   width: 20px;
   height: 20px;
   fill: none;
@@ -229,39 +222,36 @@
   filter: drop-shadow(0 0 4px #35aaff);
 }
 
-.ad-btn:hover {
+#playerTab .ad-btn:hover {
   transform: translateY(-3px) scale(1.05);
   border-color: #39caff;
   box-shadow: 0 0 18px rgba(0, 190, 255, 0.35);
 }
 
-.ad-btn:active {
-  transform: scale(0.92);
-}
-
-.ad-btn.active {
-  color: #fff;
-  border-color: #35ceff;
-  background: radial-gradient(circle at 35% 25%,
-    #277da6, #102d49 80%);
+#playerTab .ad-btn.active,
+#playerTab .ad-btn.liked,
+#playerTab .ad-btn:active {
+  color: #ffffff;
+  border-color: #ef4444;
+  background: radial-gradient(circle at 35% 25%, #ef4444, #7f1d1d 85%);
   box-shadow:
-    0 0 12px rgba(0, 190, 255, 0.45),
-    0 0 25px rgba(0, 190, 255, 0.18),
-    inset 0 0 10px rgba(80, 200, 255, 0.2);
+    0 0 14px rgba(239, 68, 68, 0.75),
+    0 0 26px rgba(239, 68, 68, 0.35),
+    inset 0 0 10px rgba(254, 202, 202, 0.25);
 }
 
-.ad-btn.liked {
-  color: #ff5caa;
-  border-color: #ff5caa;
-  box-shadow: 0 0 16px rgba(255, 70, 160, 0.35);
+#playerTab .ad-btn.active svg,
+#playerTab .ad-btn.liked svg,
+#playerTab .ad-btn:active svg {
+  filter: drop-shadow(0 0 6px #fca5a5);
 }
 
-.heart-icon {
+#playerTab .heart-icon {
   fill: currentColor;
   stroke: currentColor;
 }
 
-.ad-mini-label {
+#playerTab .ad-mini-label {
   position: absolute;
   bottom: -15px;
   font-size: 8px;
@@ -270,162 +260,8 @@
   color: #70cfff;
 }
 
-/* CUTTER MODAL */
-.cutter-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  background: rgba(0, 0, 0, 0.78);
-  backdrop-filter: blur(12px);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 15px;
-}
-
-.cutter-overlay.show {
-  display: flex;
-}
-
-.cutter-box {
-  width: min(420px, 100%);
-  padding: 23px;
-  border-radius: 22px;
-  color: #e9f6ff;
-  background: linear-gradient(145deg, #172b3b, #08131f);
-  border: 1px solid rgba(50, 190, 255, 0.35);
-  box-shadow: 0 0 35px rgba(0, 160, 255, 0.18);
-}
-
-.cutter-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.cutter-header h3 {
-  margin: 0;
-  font-size: 20px;
-}
-
-.cutter-header p {
-  font-size: 9px;
-  letter-spacing: 2px;
-  color: #53c8ff;
-  margin: 7px 0 0;
-}
-
-.cutter-close {
-  background: #243b4e;
-  color: white;
-  border: 0;
-  border-radius: 50%;
-  width: 34px;
-  height: 34px;
-  font-size: 22px;
-  cursor: pointer;
-}
-
-.cutter-wave {
-  height: 90px;
-  margin: 25px 0;
-  border-radius: 12px;
-  background: #0b1b29;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border: 1px solid #1c4058;
-}
-
-.wave-bars {
-  display: flex;
-  gap: 3px;
-  align-items: center;
-  height: 65px;
-}
-
-.wave-bars span {
-  width: 3px;
-  height: var(--h);
-  background: linear-gradient(#4bd7ff, #2875db);
-  border-radius: 5px;
-  opacity: 0.8;
-}
-
-.time-inputs {
-  display: flex;
-  gap: 12px;
-}
-
-.time-inputs div {
-  flex: 1;
-}
-
-.time-inputs label {
-  display: block;
-  font-size: 9px;
-  letter-spacing: 1px;
-  color: #74c9ef;
-  margin-bottom: 8px;
-}
-
-.time-inputs input {
-  width: 100%;
-  padding: 12px;
-  color: white;
-  background: #0a1a27;
-  border: 1px solid #24506c;
-  border-radius: 9px;
-  outline: none;
-  font-size: 15px;
-}
-
-.time-inputs input:focus {
-  border-color: #39caff;
-}
-
-.cutter-duration {
-  margin: 18px 0;
-  font-size: 12px;
-  color: #a7c4d8;
-}
-
-.cutter-duration strong {
-  color: #46d3ff;
-}
-
-.cutter-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.cutter-actions button {
-  flex: 1;
-  padding: 13px 7px;
-  border-radius: 10px;
-  border: 1px solid #299ed5;
-  cursor: pointer;
-  font-size: 10px;
-  font-weight: bold;
-  letter-spacing: 0.5px;
-}
-
-.cut-preview {
-  background: #19364a;
-  color: white;
-}
-
-.cut-export {
-  background: linear-gradient(110deg, #087cae, #2367d6);
-  color: white;
-}
-
-.cutter-note {
-  color: #8baabc;
-  font-size: 10px;
-  text-align: center;
-  margin: 16px 0 0;
+#playerTab .ad-btn.active .ad-mini-label {
+  color: #fecaca;
 }
 
 #playerTab .player-transport-bar {
@@ -448,13 +284,6 @@
   transition: all 0.15s ease;
 }
 
-#playerTab .transport-step-btn:active,
-#playerTab .transport-nav-btn:active {
-  transform: scale(0.94);
-  border-color: #00f5d4;
-  box-shadow: 0 0 14px rgba(0, 245, 212, 0.35);
-}
-
 #playerTab .transport-nav-btn {
   width: 52px;
   height: 52px;
@@ -470,13 +299,20 @@
   transition: all 0.15s ease;
 }
 
+#playerTab .transport-step-btn:active,
+#playerTab .transport-step-btn.is-active,
+#playerTab .transport-nav-btn:active,
+#playerTab .transport-nav-btn.is-active {
+  transform: scale(0.94);
+  color: #ffffff;
+  border-color: #ef4444;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.42), rgba(127, 29, 29, 0.55));
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.75);
+}
+
 @keyframes adPlayerLogoSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 @keyframes adPlayerBtnGlow {
@@ -522,56 +358,129 @@
   color: #061317;
 }
 
+/* CUTTER MODAL */
+.cutter-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(12px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 15px;
+}
+
+.cutter-overlay.show { display: flex; }
+
+.cutter-box {
+  width: min(420px, 100%);
+  padding: 23px;
+  border-radius: 22px;
+  color: #e9f6ff;
+  background: linear-gradient(145deg, #172b3b, #08131f);
+  border: 1px solid rgba(50, 190, 255, 0.35);
+  box-shadow: 0 0 35px rgba(0, 160, 255, 0.18);
+}
+
+.cutter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cutter-header h3 { margin: 0; font-size: 20px; }
+.cutter-header p { font-size: 9px; letter-spacing: 2px; color: #53c8ff; margin: 7px 0 0; }
+
+.cutter-close {
+  background: #243b4e;
+  color: white;
+  border: 0;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.cutter-wave {
+  height: 90px;
+  margin: 25px 0;
+  border-radius: 12px;
+  background: #0b1b29;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #1c4058;
+}
+
+.wave-bars {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  height: 65px;
+}
+
+.wave-bars span {
+  width: 3px;
+  height: var(--h);
+  background: linear-gradient(#4bd7ff, #2875db);
+  border-radius: 5px;
+  opacity: 0.8;
+}
+
+.time-inputs { display: flex; gap: 12px; }
+.time-inputs div { flex: 1; }
+.time-inputs label {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #74c9ef;
+  margin-bottom: 8px;
+}
+
+.time-inputs input {
+  width: 100%;
+  padding: 12px;
+  color: white;
+  background: #0a1a27;
+  border: 1px solid #24506c;
+  border-radius: 9px;
+  outline: none;
+  font-size: 15px;
+}
+
+.time-inputs input:focus { border-color: #39caff; }
+
+.cutter-duration { margin: 18px 0; font-size: 12px; color: #a7c4d8; }
+.cutter-duration strong { color: #46d3ff; }
+
+.cutter-actions { display: flex; gap: 10px; }
+.cutter-actions button {
+  flex: 1;
+  padding: 13px 7px;
+  border-radius: 10px;
+  border: 1px solid #299ed5;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+}
+
+.cut-preview { background: #19364a; color: white; }
+.cut-export { background: linear-gradient(110deg, #087cae, #2367d6); color: white; }
+
+.cutter-note {
+  color: #8baabc;
+  font-size: 10px;
+  text-align: center;
+  margin: 16px 0 0;
+}
+
 @media (max-width: 480px) {
-  .ad-control-panel {
-    gap: clamp(8px, 2.5vw, 14px);
-  }
-
-  .ad-btn {
-    width: 46px;
-    height: 46px;
-    min-width: 46px;
-  }
-
-  .ad-btn svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .cutter-box {
-    padding: 18px;
-  }
-}
-/* Active / Pressed state -> RED for all control & transport buttons */
-.ad-btn.active,
-.ad-btn.liked,
-.ad-btn:active {
-  color: #ffffff;
-  border-color: #ef4444;
-  background: radial-gradient(circle at 35% 25%, #ef4444, #7f1d1d 85%);
-  box-shadow:
-    0 0 14px rgba(239, 68, 68, 0.75),
-    0 0 26px rgba(239, 68, 68, 0.35),
-    inset 0 0 10px rgba(254, 202, 202, 0.25);
-}
-
-.ad-btn.active svg,
-.ad-btn.liked svg,
-.ad-btn:active svg {
-  filter: drop-shadow(0 0 6px #fca5a5);
-}
-
-.ad-btn.active .ad-mini-label {
-  color: #fecaca;
-}
-
-#playerTab .transport-step-btn:active,
-#playerTab .transport-step-btn.is-active,
-#playerTab .transport-nav-btn:active,
-#playerTab .transport-nav-btn.is-active {
-  transform: scale(0.94);
-  color: #ffffff;
-  border-color: #ef4444;
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.42), rgba(127, 29, 29, 0.55));
-  box-shadow: 0 0 16px rgba(239, 68, 68, 0.75);
+  #playerTab .ad-control-panel { gap: clamp(8px, 2.5vw, 14px); }
+  #playerTab .ad-btn { width: 46px; height: 46px; min-width: 46px; }
+  #playerTab .ad-btn svg { width: 18px; height: 18px; }
+  .cutter-box { padding: 18px; }
 }
