@@ -1,11 +1,11 @@
 /**
-- AD Music PWA — Clean Core Player & Library Engine (app.js)
-- Modular companions: offline-db.js, radio-engine.js, eq-engine.js,
-- drive-voice.js, admin-settings.js, visualizer.js
+ * AD Music PWA — Clean Core Player & Library Engine (app.js)
+ * Modular companions: offline-db.js, radio-engine.js, eq-engine.js,
+ * drive-voice.js, admin-settings.js, visualizer.js
  */
 
 const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwSr-j8h-BR8mgzU2c-9K0yuLokz7qcTAV8uxsW3ih8XLOADPCamdIg6OxIt7sNsZqQ/exec";
-const APP_VERSION = "v7.1.2";
+const APP_VERSION = "v11.1.3";
 
 const LANGUAGES = ["All", "Hindi", "Marathi", "Punjabi", "English", "South", "Bengali"];
 const CATEGORIES = [
@@ -209,6 +209,29 @@ function hardStopRadio() {
   radioAudio.load();
 }
 
+function buildFallbackSongUrl(song) {
+  if (!song) return "";
+  if (song.audioUrl) return song.audioUrl;
+  if (song.url) return song.url;
+  const fid = song.fileId || song.driveId || "";
+  if (fid && state.user?.email) {
+    return `${GAS_WEBAPP_URL}?action=streamAudio&fileId=${encodeURIComponent(fid)}&email=${encodeURIComponent(state.user.email)}&deviceId=${encodeURIComponent(state.deviceId)}`;
+  }
+  if (fid) {
+    return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fid)}&export=download&confirm=t`;
+  }
+  return "";
+}
+
+function resolveSongArtwork(song) {
+  if (!song) return "./radio-thumbs/logo.png";
+  const direct = song.coverUrl || song.artwork || song.thumb || song.thumbnail || song.cover || "";
+  if (direct) return direct;
+  const fid = song.fileId || song.driveId || "";
+  if (fid) return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fid)}=s600`;
+  return "./radio-thumbs/logo.png";
+}
+
 function savePlaybackState() {
   if (state.isRadioMode || state.currentIndex < 0 || !state.songs[state.currentIndex]) return;
   const song = state.songs[state.currentIndex];
@@ -237,26 +260,30 @@ async function restoreLastPlayedTrack() {
     if (typeof syncModeSwitchUI === "function") syncModeSwitchUI(false);
     syncPlayerModeControls(false);
 
-    document.getElementById("playerTitle").textContent = song.title;
-    document.getElementById("playerArtist").textContent = `${song.artist} • ${cleanAlbumName(song.album)}`;
+    const titleEl = document.getElementById("playerTitle") || document.getElementById("playerTrackTitle");
+    const artistEl = document.getElementById("playerArtist") || document.getElementById("playerTrackSub");
+    if (titleEl) titleEl.textContent = song.title;
+    if (artistEl) artistEl.textContent = `${song.artist} • ${cleanAlbumName(song.album)}`;
     updateCoverDisplay(song);
     updateUtilityStates(song);
     renderLibrary();
 
-    if (typeof resolveAudioSrc === "function") {
-      const src = await resolveAudioSrc(song);
-      if (state.isPlaying || state.isRadioMode || !src) return;
-      audio.src = src;
-      audio.addEventListener("loadedmetadata", () => {
-        if (saved.time > 0 && saved.time < audio.duration) {
-          audio.currentTime = saved.time;
-          const seekSlider = document.getElementById("seekSlider");
-          if (seekSlider) seekSlider.value = (saved.time / audio.duration) * 100;
-          document.getElementById("currentTime").textContent = formatTime(saved.time);
-          document.getElementById("totalTime").textContent = formatTime(audio.duration);
-        }
-      }, { once: true });
-    }
+    const src = typeof resolveAudioSrc === "function"
+      ? (await resolveAudioSrc(song)) || buildFallbackSongUrl(song)
+      : buildFallbackSongUrl(song);
+    if (state.isPlaying || state.isRadioMode || !src) return;
+    audio.src = src;
+    audio.addEventListener("loadedmetadata", () => {
+      if (saved.time > 0 && saved.time < audio.duration) {
+        audio.currentTime = saved.time;
+        const seekSlider = document.getElementById("seekSlider");
+        if (seekSlider) seekSlider.value = (saved.time / audio.duration) * 100;
+        const curEl = document.getElementById("currentTime") || document.getElementById("currentTimeLabel");
+        const totEl = document.getElementById("totalTime") || document.getElementById("durationTimeLabel");
+        if (curEl) curEl.textContent = formatTime(saved.time);
+        if (totEl) totEl.textContent = formatTime(audio.duration);
+      }
+    }, { once: true });
   } catch (_) {}
 }
 
@@ -307,6 +334,7 @@ function jsonpRequest(url) {
     document.body.appendChild(script);
   });
 }
+
 async function handleAuth() {
   const emailEl = document.getElementById("authEmail");
   const nameEl = document.getElementById("authName");
@@ -361,6 +389,7 @@ async function handleAuth() {
     }
   }
 }
+
 /* ==================== LIBRARY LOADER, FILTERS & RENDER ==================== */
 function saveSongsCacheSafely(songs) {
   Object.keys(localStorage).forEach(k => {
@@ -602,10 +631,13 @@ function renderQuickFilterChips() {
 async function playSongAtIndex(idx) {
   if (idx < 0 || idx >= state.songs.length) return;
   const token = ++state.playToken;
-  initAudioGraph();
-  if (audioCtx.state === "suspended") await audioCtx.resume();
-  if (typeof applyEffectiveEqToAudio === "function") applyEffectiveEqToAudio();
-  applyGainValue(getCurrentVolumeRatio(), false);
+
+  try {
+    initAudioGraph();
+    if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+    if (typeof applyEffectiveEqToAudio === "function") applyEffectiveEqToAudio();
+    applyGainValue(getCurrentVolumeRatio(), false);
+  } catch (_) {}
 
   if (!state.isRadioMode && state.currentIndex >= 0 && state.currentIndex !== idx) {
     const prevSong = state.songs[state.currentIndex];
@@ -623,8 +655,12 @@ async function playSongAtIndex(idx) {
   state.silenceCounter = 0;
 
   const song = state.songs[idx];
-  document.getElementById("playerTitle").textContent = song.title;
-  document.getElementById("playerArtist").innerHTML = `<span class="ad-status-dot ad-dot-connecting"></span><strong style="color:#facc15;">CONNECTING</strong> • ${cleanAlbumName(song.album)}`;
+  const titleEl = document.getElementById("playerTitle") || document.getElementById("playerTrackTitle");
+  const artistEl = document.getElementById("playerArtist") || document.getElementById("playerTrackSub");
+  if (titleEl) titleEl.textContent = song.title;
+  if (artistEl) {
+    artistEl.innerHTML = `<span class="ad-status-dot ad-dot-connecting"></span><strong style="color:#facc15;">CONNECTING</strong> • ${cleanAlbumName(song.album)}`;
+  }
 
   const infoBanner = document.getElementById("radioInfoBanner");
   if (infoBanner) infoBanner.style.display = "none";
@@ -635,40 +671,71 @@ async function playSongAtIndex(idx) {
   if (typeof renderRadioList === "function") renderRadioList();
 
   try {
-    const src = typeof resolveAudioSrc === "function" ? await resolveAudioSrc(song) : (song.audioUrl || "");
+    let src = "";
+    if (typeof resolveAudioSrc === "function") {
+      try {
+        src = await resolveAudioSrc(song);
+      } catch (_) {
+        src = "";
+      }
+    }
+    if (!src) src = buildFallbackSongUrl(song);
+    if (!src) throw new Error("No audio stream source");
+
     if (token !== state.playToken || state.isRadioMode) return;
     audio.src = src;
+    audio.load();
     await audio.play();
     if (token !== state.playToken || state.isRadioMode) { hardStopMusic(); return; }
-    document.getElementById("playerArtist").innerHTML = `<span class="ad-status-dot ad-dot-live"></span><strong style="color:#4ade80;">PLAYER READY</strong> • ${song.artist} • ${cleanAlbumName(song.album)}`;
+    if (artistEl) {
+      artistEl.innerHTML = `<span class="ad-status-dot ad-dot-live"></span><strong style="color:#4ade80;">PLAYER READY</strong> • ${song.artist} • ${cleanAlbumName(song.album)}`;
+    }
     setPlayingState(true);
     savePlaybackState();
     if (typeof preloadUpcomingTracks === "function") preloadUpcomingTracks(idx);
   } catch (_) {
     if (token === state.playToken) {
-      document.getElementById("playerArtist").textContent = `${song.artist} • Tap Play to Retry`;
+      if (artistEl) artistEl.textContent = `${song.artist} • Tap Play to Retry`;
       setPlayingState(false);
     }
   }
 }
 
 function updateCoverDisplay(song) {
+  const artSrc = resolveSongArtwork(song);
+  const fallbacks = [...(song?.fallbackList || []), "./radio-thumbs/logo.png", "./logo.png"].filter(Boolean);
+
+  const artMainImg = document.getElementById("playerArtImg");
+  if (artMainImg) {
+    let fbIdx = 0;
+    artMainImg.onerror = () => {
+      while (fbIdx < fallbacks.length) {
+        const nextUrl = fallbacks[fbIdx++];
+        if (nextUrl && artMainImg.src !== nextUrl) {
+          artMainImg.src = nextUrl;
+          return;
+        }
+      }
+    };
+    artMainImg.src = artSrc;
+  }
+
   const img = document.getElementById("playerCoverImg");
   const fb = document.getElementById("playerCoverFallback");
   if (!img || !fb) return;
-  fb.textContent = (song.title || "AD").slice(0, 2).toUpperCase();
+  fb.textContent = (song?.title || "AD").slice(0, 2).toUpperCase();
 
-  if (song.coverUrl) {
-    const fallbacks = [...(song.fallbackList || [])];
+  if (artSrc) {
+    const coverFallbacks = [...(song?.fallbackList || [])];
     img.style.display = "none";
     fb.style.display = "flex";
     img.onload = () => { img.style.display = "block"; fb.style.display = "none"; };
     img.onerror = () => {
-      if (fallbacks.length) { img.src = fallbacks.shift(); return; }
+      if (coverFallbacks.length) { img.src = coverFallbacks.shift(); return; }
       img.style.display = "none";
       fb.style.display = "flex";
     };
-    img.src = song.coverUrl;
+    img.src = artSrc;
   } else {
     img.style.display = "none";
     fb.style.display = "flex";
@@ -711,7 +778,7 @@ function renderLibrary() {
     });
 
     albumMap.forEach((tracks, albumName) => {
-      const cover = tracks.find(t => t.coverUrl)?.coverUrl || "";
+      const cover = tracks.find(t => resolveSongArtwork(t)) ? resolveSongArtwork(tracks.find(t => resolveSongArtwork(t))) : "";
       const isAlbumPlaying = activeAlbumName === albumName;
       const offlineCnt = tracks.filter(t => state.offlineIds.has(t.id)).length;
       const row = document.createElement("div");
@@ -772,7 +839,7 @@ function renderLibrary() {
     const row = document.createElement("div");
     row.className = "track-item" + (isCurrent ? " now-active" : "");
     row.innerHTML = `
-      <img class="item-thumb" src="${song.coverUrl || ""}" onerror="this.style.visibility='hidden'" />
+      <img class="item-thumb" src="${resolveSongArtwork(song)}" onerror="this.style.visibility='hidden'" />
       <div class="item-info">
         <div class="item-title">${song.title}</div>
         <div class="item-sub">${cleanAlbumName(song.album)} ${isOffline ? "• Ready" : ""}</div>
@@ -853,7 +920,7 @@ function playNextTrack() {
 /* ==================== CORE EVENT BINDINGS ==================== */
 function bindCoreEvents() {
   document.querySelectorAll(".nav-tab").forEach(btn => { btn.onclick = () => switchTab(btn.dataset.tab); });
-document.getElementById("authSubmitBtn")?.addEventListener("click", handleAuth);
+  document.getElementById("authSubmitBtn")?.addEventListener("click", handleAuth);
   document.querySelectorAll(".sub-tab").forEach(btn => {
     btn.onclick = () => {
       document.querySelectorAll(".sub-tab").forEach(b => b.classList.remove("active"));
@@ -883,8 +950,10 @@ document.getElementById("authSubmitBtn")?.addEventListener("click", handleAuth);
           playSongAtIndex(state.lastSongIndex >= 0 ? state.lastSongIndex : 0);
         } else {
           if (typeof syncModeSwitchUI === "function") syncModeSwitchUI(false);
-          document.getElementById("playerTitle").textContent = "Select a Track";
-          document.getElementById("playerArtist").textContent = "AD Music Library";
+          const titleEl = document.getElementById("playerTitle") || document.getElementById("playerTrackTitle");
+          const artistEl = document.getElementById("playerArtist") || document.getElementById("playerTrackSub");
+          if (titleEl) titleEl.textContent = "Select a Track";
+          if (artistEl) artistEl.textContent = "AD Music Library";
           setPlayingState(false);
         }
       }
@@ -966,16 +1035,16 @@ document.getElementById("authSubmitBtn")?.addEventListener("click", handleAuth);
   audio.ontimeupdate = () => {
     if (state.isRadioMode) {
       if (seekSlider) seekSlider.value = 100;
-      const cur = document.getElementById("currentTime");
-      const tot = document.getElementById("totalTime");
+      const cur = document.getElementById("currentTime") || document.getElementById("currentTimeLabel");
+      const tot = document.getElementById("totalTime") || document.getElementById("durationTimeLabel");
       if (cur) cur.textContent = "LIVE";
       if (tot) tot.textContent = "FM";
       return;
     }
     if (!audio.duration) return;
     if (seekSlider) seekSlider.value = (audio.currentTime / audio.duration) * 100;
-    const cur = document.getElementById("currentTime");
-    const tot = document.getElementById("totalTime");
+    const cur = document.getElementById("currentTime") || document.getElementById("currentTimeLabel");
+    const tot = document.getElementById("totalTime") || document.getElementById("durationTimeLabel");
     if (cur) cur.textContent = formatTime(audio.currentTime);
     if (tot) tot.textContent = formatTime(audio.duration);
     if (Math.floor(audio.currentTime) % 3 === 0) savePlaybackState();
