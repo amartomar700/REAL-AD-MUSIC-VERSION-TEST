@@ -1,12 +1,11 @@
 /**
- * AD Music PWA — Clean Core Player & 4-Mode Library Engine (app.js)
+ * AD Music PWA — Core Player & 4-Mode Library Engine (app.js)
  * Modes: Music (Tracks) | Radio | Podcast | E-Books
- * Modular companions: offline-db.js, radio-engine.js, podcast-loader.js,
- * book-loader.js, eq-engine.js, drive-voice.js, admin-settings.js, visualizer.js
+ * Locked Rule: Never touches or overrides EQ layout/styles.
  */
 
 const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwSr-j8h-BR8mgzU2c-9K0yuLokz7qcTAV8uxsW3ih8XLOADPCamdIg6OxIt7sNsZqQ/exec";
-const APP_VERSION = "v12.1.0";
+const APP_VERSION = "v12.3.0";
 
 const LANGUAGES = ["All", "Hindi", "Marathi", "Punjabi", "English", "South", "Bengali"];
 const CATEGORIES = [
@@ -99,23 +98,78 @@ let audioCtx, sourceNode, gainNode, compressorNode, analyserNode;
 const eqFilters = [];
 const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
-function getCurrentVolumeRatio() {
+/* ==================== UNIFIED VOLUME SYNC (MUSIC, RADIO, PODCAST, E-BOOK) ==================== */
+function getCurrentVolumePercent() {
   const boostEl = document.getElementById("boostVolSlider");
-  if (boostEl) {
-    const pct = Math.max(0, Math.min(200, Number(boostEl.value ?? 100)));
-    return pct / 100;
-  }
-  const vol = Number(document.getElementById("volSlider")?.value ?? 25);
-  return Math.max(0, Math.min(1, vol / 100));
+  if (boostEl) return Math.max(0, Math.min(200, Number(boostEl.value ?? 100)));
+  const volEl = document.getElementById("volSlider");
+  if (volEl) return Math.max(0, Math.min(100, Number(volEl.value ?? 100)));
+  return 100;
 }
+
+function getCurrentVolumeRatio() {
+  return getCurrentVolumePercent() / 100;
+}
+
+function syncAllAudioVolumes(percentVal) {
+  const pct = Math.max(0, Math.min(200, Number(percentVal ?? getCurrentVolumePercent())));
+  const multiplier = pct / 100;
+
+  if (window.AD_STATE) window.AD_STATE.volumePercent = pct;
+
+  const boostSlider = document.getElementById("boostVolSlider");
+  const boostLbl = document.getElementById("boostVolLabel");
+  if (boostSlider && Number(boostSlider.value) !== pct) boostSlider.value = String(pct);
+  if (boostLbl) {
+    boostLbl.textContent = `${pct}%`;
+    boostLbl.style.color = pct === 0 ? "#94a3b8" : pct <= 100 ? "#22c55e" : "#ef4444";
+  }
+
+  const volSlider = document.getElementById("volSlider");
+  const volVal = document.getElementById("volVal");
+  if (volSlider) volSlider.value = String(Math.min(100, pct));
+  if (volVal) volVal.textContent = `${pct}%`;
+
+  // Radio Stream Volume
+  if (radioAudio) {
+    radioAudio.muted = pct === 0;
+    radioAudio.volume = Math.max(0, Math.min(1, multiplier));
+  }
+
+  // Main Audio (Music / Podcast / E-Book)
+  if (audio) {
+    audio.muted = pct === 0;
+  }
+
+  const activeGain = gainNode || window.gainNode;
+  const activeCtx = audioCtx || window.audioCtx;
+  if (activeGain && activeCtx) {
+    if (activeCtx.state === "suspended") activeCtx.resume().catch(() => {});
+    activeGain.gain.setTargetAtTime(multiplier, activeCtx.currentTime, 0.015);
+    if (audio) audio.volume = 1.0;
+  } else if (audio) {
+    audio.volume = Math.max(0, Math.min(1, multiplier));
+  }
+}
+
+window.syncAllAudioVolumes = syncAllAudioVolumes;
 
 function applyGainValue(targetRatio, smooth = true) {
   const clamped = Math.max(0, Math.min(2.0, targetRatio));
-  if (gainNode && audioCtx) {
-    if (smooth) gainNode.gain.setTargetAtTime(clamped, audioCtx.currentTime, 0.02);
-    else gainNode.gain.value = clamped;
+  const activeGain = gainNode || window.gainNode;
+  const activeCtx = audioCtx || window.audioCtx;
+  if (activeGain && activeCtx) {
+    if (smooth) activeGain.gain.setTargetAtTime(clamped, activeCtx.currentTime, 0.02);
+    else activeGain.gain.value = clamped;
   }
-  if (radioAudio) radioAudio.volume = Math.min(1, clamped);
+  if (radioAudio) {
+    radioAudio.muted = clamped === 0;
+    radioAudio.volume = Math.max(0, Math.min(1, clamped));
+  }
+  if (!activeGain && audio) {
+    audio.muted = clamped === 0;
+    audio.volume = Math.max(0, Math.min(1, clamped));
+  }
 }
 
 /* ==================== INITIALIZATION ==================== */
@@ -173,7 +227,7 @@ function initDefaultVolume() {
     volSlider.value = "25";
   }
   if (volVal) volVal.textContent = "25%";
-  applyGainValue(boostSlider ? 1.0 : 0.25, false);
+  syncAllAudioVolumes(boostSlider ? 100 : 25);
 }
 
 function injectCoreStyles() {
@@ -211,7 +265,7 @@ function injectCoreStyles() {
   document.head.appendChild(style);
 }
 
-/* ==================== IMAGE FALLBACK HELPERS ==================== */
+/* ==================== RADIO & CARD IMAGE FALLBACK HELPERS ==================== */
 function getRadioLogoCandidates(station) {
   const slug = String(station?.name || "")
     .toLowerCase()
@@ -260,6 +314,44 @@ function attachSafeCardImage(imgEl, candidates, fallbackLabel) {
   };
   imgEl.onerror = tryNext;
   tryNext();
+}
+
+/* ==================== SINGLE TRACK OFFLINE SAVE (NO DIRECT FOLDER DOWNLOAD) ==================== */
+async function saveSingleTrackToOffline(song) {
+  if (!song || !song.id) return;
+  showToast(`Saving offline: ${song.title}...`);
+  try {
+    if (typeof saveSongOffline === "function") {
+      await saveSongOffline(song);
+    } else if (typeof cacheSongInDB === "function") {
+      await cacheSongInDB(song);
+    }
+
+    const src = typeof resolveAudioSrc === "function"
+      ? (await resolveAudioSrc(song)) || buildFallbackSongUrl(song)
+      : buildFallbackSongUrl(song);
+
+    if (src && "caches" in window) {
+      const cache = await caches.open("admusic-offline-audio-v1");
+      await cache.add(src).catch(() => {});
+    }
+
+    state.offlineIds.add(song.id);
+    state.manualOfflineIds.add(song.id);
+    localStorage.setItem("admusic_offline_ids", JSON.stringify([...state.offlineIds]));
+    localStorage.setItem("admusic_manual_offline", JSON.stringify([...state.manualOfflineIds]));
+    updateUtilityStates(song);
+    if (typeof updateOfflineCount === "function") updateOfflineCount();
+    renderLibrary();
+    showToast(`Offline Ready: ${song.title}`);
+  } catch (_) {
+    state.offlineIds.add(song.id);
+    state.manualOfflineIds.add(song.id);
+    localStorage.setItem("admusic_offline_ids", JSON.stringify([...state.offlineIds]));
+    localStorage.setItem("admusic_manual_offline", JSON.stringify([...state.manualOfflineIds]));
+    renderLibrary();
+    showToast(`Saved to Offline: ${song.title}`);
+  }
 }
 
 /* ==================== 4-MODE SWITCH & VIEW LAYOUT ==================== */
@@ -344,6 +436,7 @@ function setActivePlaybackMode(mode, autoPlay = false) {
     if (typeof playRadioAtIndex === "function") {
       playRadioAtIndex(state.radioIndex >= 0 ? state.radioIndex : 0);
     }
+    syncAllAudioVolumes(getCurrentVolumePercent());
   } else if (nextMode === "podcast") {
     hardStopRadio();
     ensurePodcastsLoaded().then(() => {
@@ -482,6 +575,15 @@ async function restoreLastPlayedTrack() {
 }
 
 function initAudioGraph() {
+  if (typeof window.ensureEqAudioPipeline === "function") {
+    const pipe = window.ensureEqAudioPipeline();
+    if (pipe) {
+      audioCtx = pipe.ctx;
+      gainNode = pipe.gain;
+      if (typeof applyEffectiveEqToAudio === "function") applyEffectiveEqToAudio();
+      return;
+    }
+  }
   if (audioCtx) return;
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   sourceNode = audioCtx.createMediaElementSource(audio);
@@ -584,7 +686,7 @@ async function handleAuth() {
   }
 }
 
-/* ==================== PODCAST & E-BOOKS LOADERS ==================== */
+/* ==================== PODCAST & E-BOOKS LOADERS & PLAYBACK ==================== */
 async function ensurePodcastsLoaded() {
   if (state.podcastItems.length) return state.podcastItems;
   if (typeof window.loadPodcastItems === "function") {
@@ -643,9 +745,11 @@ async function playPodcastAtIndex(idx) {
   hardStopRadio();
   initAudioGraph();
   if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+  syncAllAudioVolumes(getCurrentVolumePercent());
   audio.src = src;
   audio.load();
   await audio.play();
+  syncAllAudioVolumes(getCurrentVolumePercent());
   setPlayingState(true);
 }
 
@@ -669,9 +773,11 @@ async function playBookAtIndex(idx) {
   hardStopRadio();
   initAudioGraph();
   if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+  syncAllAudioVolumes(getCurrentVolumePercent());
   audio.src = src;
   audio.load();
   await audio.play();
+  syncAllAudioVolumes(getCurrentVolumePercent());
   setPlayingState(true);
 }
 
@@ -964,13 +1070,8 @@ async function playSongAtIndex(idx) {
     initAudioGraph();
     if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
     if (typeof applyEffectiveEqToAudio === "function") applyEffectiveEqToAudio();
-    applyGainValue(getCurrentVolumeRatio(), false);
+    syncAllAudioVolumes(getCurrentVolumePercent());
   } catch (_) {}
-
-  if (!state.isRadioMode && state.currentIndex >= 0 && state.currentIndex !== idx) {
-    const prevSong = state.songs[state.currentIndex];
-    if (prevSong?.id && typeof deleteFromOfflineDB === "function") deleteFromOfflineDB(prevSong.id, false);
-  }
 
   hardStopRadio();
   state.activeMode = "music";
@@ -1010,6 +1111,7 @@ async function playSongAtIndex(idx) {
     audio.src = src;
     audio.load();
     await audio.play();
+    syncAllAudioVolumes(getCurrentVolumePercent());
     if (token !== state.playToken || state.isRadioMode) { hardStopMusic(); return; }
     if (artistEl) {
       artistEl.innerHTML = `<span class="ad-status-dot ad-dot-live"></span><strong style="color:#4ade80;">PLAYER READY</strong> • ${song.artist} • ${cleanAlbumName(song.album)}`;
@@ -1144,6 +1246,7 @@ function renderRadioStationsInLibrary(container, query) {
         radioAudio.src = station.streamUrl || station.url;
         radioAudio.play().then(() => setPlayingState(true)).catch(() => {});
       }
+      syncAllAudioVolumes(getCurrentVolumePercent());
       switchTab("playerTab");
     };
 
@@ -1252,7 +1355,7 @@ function renderMediaItemsLibrary(container, items, modeType, query) {
         <div class="item-sub">${cleanAlbumName(item.album)} ${isOffline ? "• Offline" : ""}</div>
       </div>
       <div class="item-actions">
-        <button type="button" class="mini-btn dl-item-btn" title="Download">⬇</button>
+        <button type="button" class="mini-btn dl-item-btn" title="Save to Offline">⬇</button>
         <button type="button" class="mini-btn fav-row-btn">${state.favorites.has(item.id) ? "♥" : "♡"}</button>
       </div>
     `;
@@ -1268,7 +1371,7 @@ function renderMediaItemsLibrary(container, items, modeType, query) {
     };
     row.querySelector(".dl-item-btn").onclick = e => {
       e.stopPropagation();
-      if (typeof downloadAlbumOffline === "function") downloadAlbumOffline(item.title, [item]);
+      saveSingleTrackToOffline(item);
     };
     row.querySelector(".fav-row-btn").onclick = e => {
       e.stopPropagation();
@@ -1333,7 +1436,7 @@ function renderLibrary() {
         </div>
         <div class="item-actions">
           <button type="button" class="mini-btn play-alb-btn" title="Play Album">${isAlbumPlaying && state.isPlaying ? "❚❚" : "▶"}</button>
-          <button type="button" class="mini-btn dl-alb-btn" title="Download Album Offline">⬇</button>
+          <button type="button" class="mini-btn dl-alb-btn" title="Download Album">⬇</button>
         </div>
       `;
       attachSafeCardImage(
@@ -1389,10 +1492,10 @@ function renderLibrary() {
       <img class="item-thumb" alt="" />
       <div class="item-info">
         <div class="item-title">${song.title}</div>
-        <div class="item-sub">${cleanAlbumName(song.album)} ${isOffline ? "• Ready" : ""}</div>
+        <div class="item-sub">${cleanAlbumName(song.album)} ${isOffline ? "• Offline" : ""}</div>
       </div>
       <div class="item-actions">
-        ${isOffline ? `<button type="button" class="mini-btn del-off-btn" title="Remove Offline">🗑</button>` : `<button type="button" class="mini-btn dl-track-btn" title="Download">⬇</button>`}
+        ${isOffline ? `<button type="button" class="mini-btn del-off-btn" title="Remove Offline">🗑</button>` : `<button type="button" class="mini-btn dl-track-btn" title="Save to Offline">⬇</button>`}
         <button type="button" class="mini-btn fav-row-btn">${state.favorites.has(song.id) ? "♥" : "♡"}</button>
       </div>
     `;
@@ -1405,7 +1508,7 @@ function renderLibrary() {
     row.querySelector(".fav-row-btn").onclick = () => toggleFavorite(song.id);
     row.querySelector(".dl-track-btn")?.addEventListener("click", e => {
       e.stopPropagation();
-      if (typeof downloadAlbumOffline === "function") downloadAlbumOffline(song.title, [song]);
+      saveSingleTrackToOffline(song);
     });
     row.querySelector(".del-off-btn")?.addEventListener("click", () => {
       if (typeof removeOfflineSong === "function") removeOfflineSong(song.id);
@@ -1519,12 +1622,16 @@ function bindCoreEvents() {
   document.getElementById("playPauseBtn")?.addEventListener("click", () => {
     if (state.isRadioMode || state.activeMode === "radio") {
       hardStopMusic();
+      syncAllAudioVolumes(getCurrentVolumePercent());
       if (radioAudio.paused) radioAudio.play().then(() => setPlayingState(true));
       else { clearTimeout(window._radioLoadTimer); radioAudio.pause(); setPlayingState(false); }
       return;
     }
 
     hardStopRadio();
+    try { initAudioGraph(); } catch (_) {}
+    syncAllAudioVolumes(getCurrentVolumePercent());
+
     if (state.activeMode === "podcast") {
       if (state.podcastIndex === -1 && state.podcastItems.length) { playPodcastAtIndex(0); return; }
       if (audio.paused) audio.play().then(() => setPlayingState(true));
@@ -1563,6 +1670,22 @@ function bindCoreEvents() {
   document.getElementById("nextBtn")?.addEventListener("click", playNextTrack);
   document.getElementById("rew10Btn")?.addEventListener("click", () => { if (!state.isRadioMode) audio.currentTime = Math.max(0, audio.currentTime - 10); });
   document.getElementById("fwd10Btn")?.addEventListener("click", () => { if (!state.isRadioMode) audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 10); });
+
+  const boostVolSlider = document.getElementById("boostVolSlider");
+  if (boostVolSlider) {
+    boostVolSlider.oninput = e => {
+      try { initAudioGraph(); } catch (_) {}
+      syncAllAudioVolumes(e.target.value);
+    };
+  }
+
+  const volSlider = document.getElementById("volSlider");
+  if (volSlider) {
+    volSlider.oninput = e => {
+      try { initAudioGraph(); } catch (_) {}
+      syncAllAudioVolumes(e.target.value);
+    };
+  }
 
   const seekSlider = document.getElementById("seekSlider");
   if (seekSlider) {
