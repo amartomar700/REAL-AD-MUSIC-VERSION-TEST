@@ -157,295 +157,77 @@
 </div>
 
 <script>
-(() => {
-  const getAudio = () =>
-    document.getElementById("audioPlayer") ||
-    document.getElementById("adMainAudio") ||
-    document.querySelector("audio");
-
+(function() {
+  const getAudio = () => document.getElementById("audioPlayer") || document.getElementById("adMainAudio") || document.querySelector("audio");
   const $ = id => document.getElementById(id);
 
-  // MUTE / UNMUTE (Syncs main audio + radioAudio)
+  // Mode Switching
+  const modeButtons = [
+    { id: "seg-music-btn", mode: "music" },
+    { id: "seg-radio-btn", mode: "radio" },
+    { id: "seg-podcast-btn", mode: "podcast" },
+    { id: "seg-book-btn", mode: "book" }
+  ];
+
+  modeButtons.forEach(btnInfo => {
+    $(btnInfo.id)?.addEventListener("click", () => {
+      document.querySelectorAll(".mode-seg-btn").forEach(b => b.classList.remove("active"));
+      $(btnInfo.id)?.classList.add("active");
+      if (window.AD_STATE) {
+        window.AD_STATE.mode = btnInfo.mode;
+      }
+      const titleEl = $("playerTrackTitle");
+      if (titleEl) titleEl.textContent = `Switched to ${btnInfo.mode.toUpperCase()}`;
+      window.dispatchEvent(new CustomEvent("admusic:modechange", { detail: { mode: btnInfo.mode } }));
+    });
+  });
+
+  // Volume Slider Sync
+  const volSlider = $("boostVolSlider");
+  if (volSlider && typeof window.syncVolume === "function") {
+    volSlider.addEventListener("input", (e) => {
+      window.syncVolume(e.target.value);
+    });
+  }
+
+  // Existing Mute Toggle
   $("muteBtn")?.addEventListener("click", () => {
     const audio = getAudio();
     const nextMuted = !(window.AD_STATE ? window.AD_STATE.muted : (audio ? audio.muted : false));
     if (audio) audio.muted = nextMuted;
     if (window.radioAudio) window.radioAudio.muted = nextMuted;
     if (window.AD_STATE) window.AD_STATE.muted = nextMuted;
-    $("muteBtn").classList.toggle("active", nextMuted);
+    $("muteBtn")?.classList.toggle("active", nextMuted);
   });
 
-  // REPEAT OFF -> ALL -> ONE -> OFF
-  let repeatMode = 0;
+  // Repeat Logic
+  let repeatMode = window.AD_STATE ? (window.AD_STATE.repeatMode === "all" ? 1 : (window.AD_STATE.repeatMode === "one" ? 2 : 0)) : 0;
   const repeatNames = ["OFF", "ALL", "ONE"];
-
   $("repeatBtn")?.addEventListener("click", () => {
     const audio = getAudio();
     repeatMode = (repeatMode + 1) % 3;
     const modeName = repeatNames[repeatMode];
-
     if ($("repeatLabel")) $("repeatLabel").textContent = modeName;
-    $("repeatBtn").classList.toggle("active", repeatMode !== 0);
-    $("repeatBtn").title = "Repeat " + modeName;
-
-    if (audio) audio.loop = repeatMode === 2;
+    $("repeatBtn")?.classList.toggle("active", repeatMode !== 0);
+    if (audio) audio.loop = (repeatMode === 2);
     if (window.AD_STATE) window.AD_STATE.repeatMode = modeName.toLowerCase();
-
     window.dispatchEvent(new CustomEvent("admusic:repeat", { detail: { mode: modeName } }));
   });
 
-  document.addEventListener("ended", e => {
-    if (e.target && e.target.tagName === "AUDIO" && repeatMode === 1) {
-      if (typeof window.playNextTrack === "function") {
-        window.playNextTrack();
-      } else {
-        window.dispatchEvent(new CustomEvent("admusic:next-track"));
-      }
-    }
-  }, true);
-
-  // SHUFFLE
-  let shuffleOn = false;
-  $("shuffleBtn")?.addEventListener("click", () => {
-    shuffleOn = !shuffleOn;
-    $("shuffleBtn").classList.toggle("active", shuffleOn);
-    if (window.AD_STATE) window.AD_STATE.shuffle = shuffleOn;
-    if (window.state) window.state.shuffle = shuffleOn;
-    window.dispatchEvent(new CustomEvent("admusic:shuffle", { detail: { enabled: shuffleOn } }));
-  });
-
-  // LIKE / FAVOURITE
-  function getTrackKey() {
-    const audio = getAudio();
-    const st = window.AD_STATE || {};
-    if (st.mode === "podcast" && st.currentPodcast) return st.currentPodcast.id || st.currentPodcast.title;
-    if (st.mode === "book" && st.currentBook) return st.currentBook.id || st.currentBook.title;
-    if (st.mode === "radio" && st.currentStation) return st.currentStation.id || st.currentStation.name;
-    if (st.currentTrack) return st.currentTrack.id || st.currentTrack.title;
-    return (audio && (audio.currentSrc || audio.src)) || "unknown-track";
-  }
-
-  function getLikes() {
-    try {
-      return JSON.parse(localStorage.getItem("ad_music_favs_v1") || "[]");
-    } catch {
-      return [];
-    }
-  }
-
-  function updateLike() {
-    $("likeBtn")?.classList.toggle("liked", getLikes().includes(getTrackKey()));
-  }
-
+  // Like Toggle
   $("likeBtn")?.addEventListener("click", () => {
-    const key = getTrackKey();
-    let likes = getLikes();
-    if (likes.includes(key)) likes = likes.filter(item => item !== key);
-    else likes.push(key);
+    const titleEl = $("playerTrackTitle");
+    const currentTrackName = titleEl ? titleEl.textContent : "Unknown Track";
+    let likes = JSON.parse(localStorage.getItem("ad_music_favs_v1") || "[]");
+    const index = likes.indexOf(currentTrackName);
+    if (index > -1) {
+      likes.splice(index, 1);
+    } else {
+      likes.push(currentTrackName);
+    }
     localStorage.setItem("ad_music_favs_v1", JSON.stringify(likes));
-    if (window.AD_STATE) window.AD_STATE.favorites = likes;
-    updateLike();
+    $("likeBtn")?.classList.toggle("active", index === -1);
   });
 
-  document.addEventListener("loadedmetadata", e => {
-    if (e.target && e.target.tagName === "AUDIO") updateLike();
-  }, true);
-  document.addEventListener("emptied", e => {
-    if (e.target && e.target.tagName === "AUDIO") updateLike();
-  }, true);
-  updateLike();
-
-  // SINGLE TRACK -> OFFLINE MODE (offline-db.js)
-  $("downloadBtn")?.addEventListener("click", async () => {
-    if (window.state?.isRadioMode || window.AD_STATE?.mode === "radio") {
-      if (typeof window.showToast === "function") window.showToast("Live radio cannot be saved offline");
-      return;
-    }
-    if (typeof window.saveCurrentOffline === "function") {
-      await window.saveCurrentOffline();
-      const s = window.state;
-      const song = s?.songs?.[s.currentIndex];
-      const saved = Boolean(song && s.offlineIds?.has(song.id));
-      $("downloadBtn")?.classList.toggle("active", saved);
-      if (typeof window.showToast === "function") {
-        window.showToast(saved ? "Saved to Offline tab" : "Removed from Offline tab");
-      }
-      return;
-    }
-    const st = window.AD_STATE;
-    const track = st?.currentTrack;
-    if (track?.id) {
-      st.offlineIds = Array.isArray(st.offlineIds) ? st.offlineIds : [];
-      if (!st.offlineIds.includes(track.id)) st.offlineIds.push(track.id);
-      localStorage.setItem("ad_music_offline_v1", JSON.stringify(st.offlineIds));
-      $("downloadBtn")?.classList.add("active");
-    }
-  });
-
-  // RINGTONE CUTTER
-  const modal = $("cutterModal");
-  let previewing = false;
-  let cutStart = 0;
-  let cutEnd = 0;
-
-  if ($("waveBars") && !$("waveBars").childElementCount) {
-    for (let i = 0; i < 75; i++) {
-      const bar = document.createElement("span");
-      bar.style.setProperty("--h", (12 + Math.random() * 48) + "px");
-      $("waveBars").appendChild(bar);
-    }
-  }
-
-  $("cutterBtn")?.addEventListener("click", () => {
-    const audio = getAudio();
-    if (!modal) return;
-    modal.classList.add("show");
-    $("startTime").value = 0;
-    $("endTime").value =
-      audio && Number.isFinite(audio.duration) ? Math.min(30, audio.duration).toFixed(1) : 30;
-    updateDuration();
-  });
-
-  $("closeCutter")?.addEventListener("click", () => {
-    stopPreview();
-    modal?.classList.remove("show");
-  });
-
-  modal?.addEventListener("click", e => {
-    if (e.target === modal) {
-      stopPreview();
-      modal.classList.remove("show");
-    }
-  });
-
-  function getRange() {
-    const audio = getAudio();
-    const start = Number($("startTime").value);
-    const end = Number($("endTime").value);
-    const duration = audio ? audio.duration : NaN;
-    if (!Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(duration) || start < 0 || end <= start || end > duration) {
-      throw new Error("Please select a valid audio range.");
-    }
-    if (end - start > 60) {
-      throw new Error("Ringtone length must be 60 seconds or less.");
-    }
-    return { start, end };
-  }
-
-  function updateDuration() {
-    const start = Number($("startTime").value) || 0;
-    const end = Number($("endTime").value) || 0;
-    if ($("durationText")) $("durationText").textContent = Math.max(0, end - start).toFixed(1) + " SEC";
-  }
-
-  $("startTime")?.addEventListener("input", updateDuration);
-  $("endTime")?.addEventListener("input", updateDuration);
-
-  function stopPreview() {
-    const audio = getAudio();
-    if (previewing && audio) {
-      audio.pause();
-      previewing = false;
-    }
-    audio?.removeEventListener("timeupdate", previewEnd);
-  }
-
-  function previewEnd() {
-    const audio = getAudio();
-    if (audio && audio.currentTime >= cutEnd) {
-      audio.pause();
-      previewing = false;
-      audio.removeEventListener("timeupdate", previewEnd);
-    }
-  }
-
-  $("previewCut")?.addEventListener("click", () => {
-    try {
-      const audio = getAudio();
-      if (!audio) throw new Error("No audio element found.");
-      const range = getRange();
-      stopPreview();
-      cutStart = range.start;
-      cutEnd = range.end;
-      audio.currentTime = cutStart;
-      previewing = true;
-      audio.addEventListener("timeupdate", previewEnd);
-      audio.play();
-      if ($("cutterStatus")) $("cutterStatus").textContent = "Playing selected ringtone preview...";
-    } catch (error) {
-      alert(error.message);
-    }
-  });
-
-  $("exportCut")?.addEventListener("click", async () => {
-    let context;
-    const audio = getAudio();
-    try {
-      const range = getRange();
-      const src = audio && (audio.currentSrc || audio.src);
-      if (!src) throw new Error("No song loaded.");
-      $("exportCut").disabled = true;
-      if ($("cutterStatus")) $("cutterStatus").textContent = "Processing audio...";
-      const response = await fetch(src);
-      if (!response.ok) throw new Error("Unable to access audio file. Check CORS permissions.");
-      const arrayBuffer = await response.arrayBuffer();
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      context = new AudioContextClass();
-      const decoded = await context.decodeAudioData(arrayBuffer);
-      if (range.end > decoded.duration) throw new Error("Selected range exceeds audio duration.");
-
-      const sampleRate = decoded.sampleRate;
-      const startSample = Math.floor(range.start * sampleRate);
-      const endSample = Math.floor(range.end * sampleRate);
-      const length = endSample - startSample;
-      const channels = Math.min(decoded.numberOfChannels, 2);
-
-      const wavBuffer = new ArrayBuffer(44 + length * channels * 2);
-      const view = new DataView(wavBuffer);
-
-      function writeString(offset, string) {
-        for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i));
-      }
-
-      writeString(0, "RIFF");
-      view.setUint32(4, 36 + length * channels * 2, true);
-      writeString(8, "WAVE");
-      writeString(12, "fmt ");
-      view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true);
-      view.setUint16(22, channels, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * channels * 2, true);
-      view.setUint16(32, channels * 2, true);
-      view.setUint16(34, 16, true);
-      writeString(36, "data");
-      view.setUint32(40, length * channels * 2, true);
-
-      let offset = 44;
-      for (let i = 0; i < length; i++) {
-        for (let ch = 0; ch < channels; ch++) {
-          const sample = decoded.getChannelData(ch)[startSample + i];
-          const value = Math.max(-1, Math.min(1, sample));
-          view.setInt16(offset, value < 0 ? value * 32768 : value * 32767, true);
-          offset += 2;
-        }
-      }
-
-      const blob = new Blob([wavBuffer], { type: "audio/wav" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "AD-Music-Ringtone.wav";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      if ($("cutterStatus")) $("cutterStatus").textContent = "Ringtone exported successfully!";
-    } catch (error) {
-      if ($("cutterStatus")) $("cutterStatus").textContent = error.message;
-      alert(error.message);
-    } finally {
-      if (context) await context.close();
-      $("exportCut").disabled = false;
-    }
-  });
 })();
 </script>
