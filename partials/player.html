@@ -210,7 +210,7 @@ Object.entries(modeConfig).forEach(([mode, cfg]) => {
 
     // Upar wale tab ka naam Music / Radio / Podcast / Book karein
     updateTopLibraryTab(mode);
-
+switchTopTab(mode + "Tab");
     // App.js / Radio engine ko signal bhejna taaki list aur player update ho
     window.dispatchEvent(new CustomEvent("admusic:mode-change", { detail: { mode } }));
     if (typeof window.setPlaybackMode === "function") window.setPlaybackMode(mode);
