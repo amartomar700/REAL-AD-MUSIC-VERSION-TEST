@@ -22,7 +22,23 @@
     },
     window.AD_STATE || {}
   );
-
+window.renderLibrary = function(mode) {
+  const container = document.getElementById("partialsMount");
+  if (!container) return;
+  
+  // मोड के हिसाब से अलग हेडिंग सेट करना
+  const modeTitles = {
+    music: "My Music Library",
+    radio: "Live Radio Stations",
+    podcast: "Podcast Episodes",
+    book: "Audiobooks Collection"
+  };
+  
+  const titleText = modeTitles[mode] || "Library";
+  container.innerHTML = `<h3>${titleText}</h3><p>Loading ${mode} content...</p>`;
+  
+  // यहाँ आप संबंधित लोडर या डेटा रेंडरिंग लॉजिक कॉल कर सकते हैं
+};
   const mainAudio = new Audio();
   mainAudio.preload = "metadata";
   mainAudio.crossOrigin = "anonymous";
