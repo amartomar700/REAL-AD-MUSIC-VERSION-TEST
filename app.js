@@ -133,3 +133,4 @@ document.addEventListener("DOMContentLoaded", () => {
     loadPartition(initialModule);
   }
 });
+window.addEventListener("admusic:mode-change", (e) => { const mode = e.detail.mode; if (typeof window.renderLibrary === "function")window.renderLibrary(mode); // यहाँ पर मोड के हिसाब से कंटेंट अपडेट करने का फंक्शन कॉल करें });
