@@ -161,26 +161,62 @@
   const getAudio = () => document.getElementById("audioPlayer") || document.getElementById("adMainAudio") || document.querySelector("audio");
   const $ = id => document.getElementById(id);
 
-  // Mode Switching
-  const modeButtons = [
-    { id: "seg-music-btn", mode: "music" },
-    { id: "seg-radio-btn", mode: "radio" },
-    { id: "seg-podcast-btn", mode: "podcast" },
-    { id: "seg-book-btn", mode: "book" }
-  ];
+// Mode Switching + Top Tab Name & View Sync
+const modeConfig = {
+  music:   { btnId: "seg-music-btn",   label: "Music" },
+  radio:   { btnId: "seg-radio-btn",   label: "Radio" },
+  podcast: { btnId: "seg-podcast-btn", label: "Podcast" },
+  book:    { btnId: "seg-book-btn",    label: "Book" }
+};
 
-  modeButtons.forEach(btnInfo => {
-    $(btnInfo.id)?.addEventListener("click", () => {
-      document.querySelectorAll(".mode-seg-btn").forEach(b => b.classList.remove("active"));
-      $(btnInfo.id)?.classList.add("active");
-      if (window.AD_STATE) {
-        window.AD_STATE.mode = btnInfo.mode;
-      }
-      const titleEl = $("playerTrackTitle");
-      if (titleEl) titleEl.textContent = `Switched to ${btnInfo.mode.toUpperCase()}`;
-      window.dispatchEvent(new CustomEvent("admusic:modechange", { detail: { mode: btnInfo.mode } }));
+function updateTopLibraryTab(mode) {
+  const cfg = modeConfig[mode] || modeConfig.music;
+
+  // 1. Upar wale 2nd tab (Tracks / Music tab) ka naam badalna
+  const topTab =
+    document.querySelector('[data-tab="tracksTab"]') ||
+    document.getElementById("tracksTabBtn") ||
+    document.querySelectorAll(".top-nav button, .nav-tabs button, header button")[1];
+
+  if (topTab) {
+    // Agar button ke andar span hai toh uska text badlein, warna seedha button ka text
+    const labelSpan = topTab.querySelector("span:not(.icon)") || topTab;
+    labelSpan.textContent = cfg.label;
+    topTab.setAttribute("data-current-mode", mode);
+  }
+
+  // 2. Player screen ke upar wale pill badge ka text update karna
+  const pill = document.getElementById("playerCategoryPill");
+  if (pill) {
+    pill.textContent = cfg.label.toUpperCase() + " • All";
+  }
+}
+
+Object.entries(modeConfig).forEach(([mode, cfg]) => {
+  const btn = document.getElementById(cfg.btnId);
+  if (!btn) return;
+
+  btn.addEventListener("click", () => {
+    // Sabhi mode buttons se 'active' hatakar sirf click kiye gaye par lagayein
+    Object.values(modeConfig).forEach(item => {
+      document.getElementById(item.btnId)?.classList.remove("active");
     });
+    btn.classList.add("active");
+
+    // Global state update
+    window.AD_STATE = window.AD_STATE || {};
+    window.AD_STATE.mode = mode;
+    window.isRadioMode = (mode === "radio");
+
+    // Upar wale tab ka naam Music / Radio / Podcast / Book karein
+    updateTopLibraryTab(mode);
+
+    // App.js / Radio engine ko signal bhejna taaki list aur player update ho
+    window.dispatchEvent(new CustomEvent("admusic:mode-change", { detail: { mode } }));
+    if (typeof window.setPlaybackMode === "function") window.setPlaybackMode(mode);
+    if (typeof window.renderLibrary === "function") window.renderLibrary(mode);
   });
+});
 
   // Volume Slider Sync
   const volSlider = $("boostVolSlider");
