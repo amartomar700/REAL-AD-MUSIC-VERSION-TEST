@@ -92,3 +92,44 @@
     });
   });
 })();
+document.addEventListener("DOMContentLoaded", () => {
+  const mount = document.getElementById("partialsMount");
+  const tabs = document.querySelectorAll(".top-nav .nav-tab");
+
+  async function loadPartition(tabName) {
+    if (!mount) return;
+    try {
+      const res = await fetch(`./partials/${tabName}.html`);
+      if (!res.ok) throw new Error("Failed to load");
+      const html = await res.text();
+      mount.innerHTML = html;
+      
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, "text/html");
+      doc.querySelectorAll("script").forEach(oldScript => {
+        const newScript = document.createElement("script");
+        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+        newScript.textContent = oldScript.textContent;
+        document.body.appendChild(newScript);
+        oldScript.remove();
+      });
+    } catch (err) {
+      mount.innerHTML = `<p style="padding:20px; text-align:center;">Error loading module.</p>`;
+    }
+  }
+
+  tabs.forEach(tab => {
+    tab.addEventListener("click", (e) => {
+      tabs.forEach(t => t.classList.remove("active"));
+      e.currentTarget.classList.add("active");
+      const targetTab = e.currentTarget.getAttribute("data-tab").replace("Tab", "").toLowerCase();
+      loadPartition(targetTab);
+    });
+  });
+
+  if (tabs.length > 0) {
+    const activeTab = document.querySelector(".top-nav .nav-tab.active") || tabs[0];
+    const initialModule = activeTab.getAttribute("data-tab").replace("Tab", "").toLowerCase();
+    loadPartition(initialModule);
+  }
+});
