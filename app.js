@@ -147,6 +147,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const activeTab = document.querySelector(".top-nav .nav-tab.active") || tabs[0];
     const initialModule = activeTab.getAttribute("data-tab").replace("Tab", "").toLowerCase();
     loadPartition(initialModule);
+    if (window.renderLibrary) window.renderLibrary(window.AD_STATE?.mode || 'music');
   }
 });
 window.addEventListener("admusic:mode-change", (e) => { const mode = e.detail.mode; if (typeof window.renderLibrary === "function")window.renderLibrary(mode); // यहाँ पर मोड के हिसाब से कंटेंट अपडेट करने का फंक्शन कॉल करें });
