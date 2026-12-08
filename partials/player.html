@@ -208,17 +208,7 @@ Object.entries(modeConfig).forEach(([mode, cfg]) => {
     window.AD_STATE.mode = mode;
     window.isRadioMode = (mode === "radio");
 
-    // Upar wale tab ka naam Music / Radio / Podcast / Book karein
-    updateTopLibraryTab(mode);
-switchTopTab(mode + "Tab");
-    // App.js / Radio engine ko signal bhejna taaki list aur player update ho
-    window.dispatchEvent(new CustomEvent("admusic:mode-change", { detail: { mode } }));
-    if (typeof window.setPlaybackMode === "function") window.setPlaybackMode(mode);
-    if (typeof window.renderLibrary === "function") window.renderLibrary(mode);
-  });
-});
-
-  // Volume Slider Sync
+     // Volume Slider Sync
   const volSlider = $("boostVolSlider");
   if (volSlider && typeof window.syncVolume === "function") {
     volSlider.addEventListener("input", (e) => {
