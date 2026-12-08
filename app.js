@@ -150,4 +150,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (window.renderLibrary) window.renderLibrary(window.AD_STATE?.mode || 'music');
   }
 });
-window.addEventListener("admusic:mode-change", (e) => { const mode = e.detail.mode; if (typeof window.renderLibrary === "function")window.renderLibrary(mode); // यहाँ पर मोड के हिसाब से कंटेंट अपडेट करने का फंक्शन कॉल करें });
+window.addEventListener("admusic:mode-change", (e) => {
+  const mode = e?.detail?.mode || window.AD_STATE?.mode || "music";
+  if (typeof window.renderLibrary === "function") {
+    window.renderLibrary(mode);
+  }
+});
