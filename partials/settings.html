@@ -1,195 +1,150 @@
-<section id="settingsTab" class="tab-view scrollable-view">
-  <style>
-    /* Latest generated code highlight box right below generator */
+<style>
+    /* Admin Settings Styles */
     .latest-code-banner {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: rgba(20, 184, 166, 0.12);
-      border: 1px solid rgba(20, 184, 166, 0.45);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+        margin-top: 10px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgba(20, 184, 166, 0.12);
+        border: 1px solid rgba(20, 184, 166, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
     }
     .latest-code-banner.hidden { display: none; }
     .latest-code-val {
-      font-family: monospace;
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: 1.2px;
-      color: #2dd4bf;
+        font-family: monospace;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 1.2px;
+        color: #2dd4bf;
     }
-    .latest-code-meta {
-      font-size: 11px;
-      color: #94a3b8;
-    }
+    .latest-code-meta { font-size: 11px; color: #94a3b8; }
 
-    /* Clean expandable Registered Users list */
     .user-acc-item {
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      background: rgba(15, 23, 42, 0.55);
-      border-radius: 10px;
-      margin-bottom: 8px;
-      overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(15, 23, 42, 0.55);
+        border-radius: 10px;
+        margin-bottom: 8px;
+        overflow: hidden;
     }
     .user-acc-header {
-      width: 100%;
-      background: transparent;
-      border: none;
-      color: #f1f5f9;
-      padding: 11px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: left;
+        width: 100%;
+        background: transparent;
+        border: none;
+        color: #f1f5f9;
+        padding: 11px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        text-align: left;
     }
-    .user-acc-header:hover {
-      background: rgba(255, 255, 255, 0.04);
-    }
-    .user-acc-chevron {
-      font-size: 11px;
-      color: #94a3b8;
-      transition: transform 0.2s ease;
-    }
-    .user-acc-item.open .user-acc-chevron {
-      transform: rotate(180deg);
-      color: #2dd4bf;
-    }
+    .user-acc-header:hover { background: rgba(255, 255, 255, 0.04); }
+    .user-acc-chevron { font-size: 11px; color: #94a3b8; transition: transform 0.2s ease; }
+    .user-acc-item.open .user-acc-chevron { transform: rotate(180deg); color: #2dd4bf; }
     .user-acc-actions {
-      display: none;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      padding: 0 12px 12px 12px;
+        display: none;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        padding: 0 12px 12px 12px;
     }
-    .user-acc-item.open .user-acc-actions {
-      display: grid;
-    }
+    .user-acc-item.open .user-acc-actions { display: grid; }
     .u-act-btn {
-      padding: 7px 4px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      border: 1px solid transparent;
-      cursor: pointer;
-      text-align: center;
-      transition: opacity 0.15s ease, transform 0.1s ease;
+        padding: 7px 4px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        border: 1px solid transparent;
+        cursor: pointer;
+        text-align: center;
     }
-    .u-act-btn:active { transform: scale(0.96); }
-    .u-btn-revoke {
-      background: rgba(245, 158, 11, 0.16);
-      color: #fbbf24;
-      border-color: rgba(245, 158, 11, 0.4);
-    }
-    .u-btn-reset {
-      background: rgba(56, 189, 248, 0.16);
-      color: #38bdf8;
-      border-color: rgba(56, 189, 248, 0.4);
-    }
-    .u-btn-block {
-      background: rgba(168, 85, 247, 0.16);
-      color: #c084fc;
-      border-color: rgba(168, 85, 247, 0.4);
-    }
-    .u-btn-delete {
-      background: rgba(239, 68, 68, 0.18);
-      color: #f87171;
-      border-color: rgba(239, 68, 68, 0.45);
-    }
-  </style>
+    .u-btn-revoke { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); }
+    .u-btn-reset { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); }
+    .u-btn-block { background: rgba(168, 85, 247, 0.16); color: #c084fc; border-color: rgba(168, 85, 247, 0.4); }
+    .u-btn-delete { background: rgba(239, 68, 68, 0.18); color: #f87171; border-color: rgba(239, 68, 68, 0.45); }
+</style>
 
-  <!-- Profile Card -->
-  <div class="card">
-    <h3>Profile & Account</h3>
-    <div class="profile-row">
-      <div>
-        <strong id="profName">Guest</strong>
-        <div id="profEmail" class="muted">not signed in</div>
-      </div>
-      <span id="profRoleBadge" class="role-badge">USER</span>
-    </div>
-    <div class="btn-row" style="margin-top:12px;">
-      <button type="button" id="clearOfflineBtn" class="btn-chip">Clear Offline Cache (<span id="offlineCountStat">0</span>)</button>
-      <button type="button" id="signOutBtn" class="btn-danger">Sign Out</button>
-    </div>
-    <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#94a3b8;">
-      <span>App Version</span>
-      <strong id="appVersionBadge" style="color:var(--accent, #14b8a6); letter-spacing:0.5px;">v7.1.2</strong>
-    </div>
-  </div>
-
-  <!-- Playback Preferences -->
-  <div class="card">
-    <h3>Audio Engine</h3>
-    <label class="toggle-line">
-      <span>Preload Next 2 Tracks in RAM</span>
-      <input type="checkbox" id="preloadToggle" checked />
-    </label>
-    <label class="toggle-line">
-      <span>Smart Auto-Skip End Silence (2s)</span>
-      <input type="checkbox" id="silenceSkipToggle" checked />
-    </label>
-    <div class="theme-dots">
-      <span>Accent:</span>
-      <button type="button" class="dot" data-color="#14b8a6" style="background:#14b8a6"></button>
-      <button type="button" class="dot" data-color="#8b5cf6" style="background:#8b5cf6"></button>
-      <button type="button" class="dot" data-color="#f59e0b" style="background:#f59e0b"></button>
-      <button type="button" class="dot" data-color="#ec4899" style="background:#ec4899"></button>
-    </div>
-  </div>
-
-  <!-- Upload Song Card -->
-  <div class="card">
-    <h3>Upload Song (.webm / .mp3)</h3>
-    <input type="text" id="upTitle" placeholder="Song Title *" />
-    <input type="text" id="upArtist" placeholder="Artist Name" />
-    <input type="text" id="upAlbum" placeholder="Album / Folder Name" />
-    <input type="file" id="upFile" accept="audio/*,.webm" />
-    <button type="button" id="uploadSongBtn" class="btn-primary full-w">Upload to AD Music</button>
-    <p id="uploadStatus" class="muted" style="margin-top:6px;"></p>
-  </div>
-
-  <!-- ADMIN CONSOLE (VISIBLE ONLY FOR ADMIN ROLE) -->
-  <div id="adminSection" class="card admin-card hidden">
-    <div class="admin-head">
-      <h3>Admin Control Panel</h3>
-      <button type="button" id="syncDriveBtn" class="btn-primary">Sync Drive (.webm/.webp)</button>
-    </div>
-    <p id="syncStatusMsg" class="muted"></p>
-
-    <!-- Pending Song Approvals -->
-    <h4>Pending Approvals (<span id="pendingCount">0</span>)</h4>
-    <div id="adminPendingList" class="admin-sublist"></div>
-
-    <!-- Access Code Generator -->
-    <h4>Generate Access Code</h4>
-    <div class="inline-form">
-      <input type="text" id="newCodeInput" placeholder="Custom Code (blank = auto)" />
-      <input type="email" id="newCodeEmail" placeholder="User Email (optional)" />
-      <select id="newCodeRole">
-        <option value="USER">USER</option>
-        <option value="ADMIN">ADMIN</option>
-      </select>
-      <button type="button" id="genCodeBtn" class="btn-primary">Generate</button>
+<div class="settings-container">
+    <!-- Profile Section -->
+    <div class="settings-section">
+        <h3>Profile & Account</h3>
+        <div class="profile-info">
+            <div class="profile-avatar">👤</div>
+            <div class="profile-details">
+                <div id="settingsUserName" class="profile-name">Guest</div>
+                <div id="settingsUserEmail" class="profile-email">not signed in</div>
+            </div>
+        </div>
+        <button id="signOutBtn" class="settings-btn danger-btn">Sign Out</button>
+        <button id="clearOfflineBtn" class="settings-btn">Clear Offline Cache (0)</button>
+        <div class="app-version">App Version: v7.1.2</div>
     </div>
 
-    <!-- ONLY THE NEWLY GENERATED CODE SHOWS HERE -->
-    <div id="latestGeneratedCodeBox" class="latest-code-banner hidden">
-      <div>
-        <div class="latest-code-meta">New Generated Code</div>
-        <div id="latestGeneratedCodeText" class="latest-code-val"></div>
-      </div>
-      <button type="button" id="copyLatestCodeBtn" class="btn-chip">Copy</button>
+    <!-- Audio Engine Section -->
+    <div class="settings-section">
+        <h3>Audio Engine</h3>
+        <div class="setting-item">
+            <span>Preload Next 2 Tracks in RAM</span>
+            <label class="switch">
+                <input type="checkbox" id="preloadToggle" checked>
+                <span class="slider"></span>
+            </label>
+        </div>
+        <div class="setting-item">
+            <span>Smart Auto-Skip End Silence (2s)</span>
+            <label class="switch">
+                <input type="checkbox" id="autoskipToggle" checked>
+                <span class="slider"></span>
+            </label>
+        </div>
     </div>
 
-    <!-- Hidden container so existing admin-settings.js doesn't break -->
-    <div id="adminCodesList" class="hidden"></div>
+    <!-- Upload Section -->
+    <div class="settings-section">
+        <h3>Upload Song</h3>
+        <p class="setting-desc">Supported formats: .webm / .mp3</p>
+        <input type="file" id="uploadSongInput" accept=".webm,.mp3" class="file-input">
+        <button id="uploadSongBtn" class="settings-btn primary-btn">Upload to AD Music</button>
+    </div>
 
-    <!-- Registered Users (Name only -> Click to show Revoke, Reset, Block, Delete) -->
-    <h4>Registered Users</h4>
-    <div id="adminUsersList" class="admin-sublist"></div>
-  </div>
-</section>
+    <!-- Admin Control Panel -->
+    <div class="settings-section admin-section">
+        <h3>Admin Control Panel</h3>
+        
+        <div class="setting-item">
+            <span>Sync Drive (.webm/.webp)</span>
+            <button id="syncDriveBtn" class="settings-btn">Sync Now</button>
+        </div>
+
+        <div class="setting-item">
+            <span>Pending Approvals</span>
+            <span id="pendingApprovalsCount" class="badge">0</span>
+        </div>
+
+        <div class="code-generator-box">
+            <h4>Generate Access Code</h4>
+            <div class="code-actions">
+                <button id="generateCodeBtn" class="settings-btn primary-btn">Generate</button>
+            </div>
+            <!-- admin-settings.js watches this list -->
+            <div id="adminCodesList" class="codes-list"></div>
+            
+            <div id="latestGeneratedCodeBox" class="latest-code-banner hidden">
+                <div>
+                    <div class="latest-code-meta">New Generated Code</div>
+                    <div id="latestGeneratedCodeText" class="latest-code-val">USERADMIN</div>
+                </div>
+                <button id="copyLatestCodeBtn" class="settings-btn">Copy</button>
+            </div>
+        </div>
+
+        <div class="users-list-box">
+            <h4>Registered Users</h4>
+            <!-- admin-settings.js formats this list automatically -->
+            <div id="adminUsersList" class="users-list"></div>
+        </div>
+    </div>
+</div>
