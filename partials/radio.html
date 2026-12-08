@@ -1,7 +1,7 @@
-<section id="radioTab" class="tab-view scrollable-view">
-  <div class="search-wrap">
-    <input type="search" id="radioSearchInput" placeholder="Search FM station or language..." oninput="renderRadioList()" />
-    <span id="radioCountBadge" class="btn-chip">36 Stations</span>
-  </div>
-  <div id="radioListContainer" class="list-container"></div>
-</section>
+<div class="radio-header">
+    <h2>Live Radio <span id="radioCountBadge" class="radio-badge">36 Stations</span></h2>
+    <input type="text" id="radioSearchInput" placeholder="Search radio stations, genres..." class="search-bar">
+</div>
+
+<!-- This is the container radio-engine.js uses to inject stations -->
+<div id="radioListContainer" class="radio-list-container"></div>
