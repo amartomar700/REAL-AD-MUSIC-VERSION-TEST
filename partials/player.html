@@ -1,111 +1,21 @@
-<script>
-(function() {
-  const getAudio = () => document.getElementById("audioPlayer") || document.getElementById("adMainAudio") || window.mainAudio || document.querySelector("audio");
-  const $ = id => document.getElementById(id);
+<div class="library-header">
+    <div class="library-top-bar">
+        <h2 id="libraryTitle">My Music Library</h2>
+        <div class="view-toggles">
+            <button id="viewListBtn" class="view-btn active" title="List View">☰</button>
+            <button id="viewGridBtn" class="view-btn" title="Grid View">⊞</button>
+        </div>
+    </div>
+    
+    <input type="text" id="librarySearchInput" placeholder="Search tracks, albums, artists..." class="search-bar">
+    
+    <div class="filter-chips">
+        <button class="chip active" data-filter="all">All</button>
+        <button class="chip" data-filter="albums">Albums</button>
+        <button class="chip" data-filter="favorites">Favorites</button>
+        <button class="chip" data-filter="offline">Offline</button>
+    </div>
+</div>
 
-  // Mode Switching + Top Tab Name & View Sync
-  const modeConfig = {
-    music:   { btnId: "seg-music-btn",   label: "Music" },
-    radio:   { btnId: "seg-radio-btn",   label: "Radio" },
-    podcast: { btnId: "seg-podcast-btn", label: "Podcast" },
-    book:    { btnId: "seg-book-btn",    label: "Book" }
-  };
-
-  function updateTopLibraryTab(mode) {
-    const cfg = modeConfig[mode] || modeConfig.music;
-
-    const topTab =
-      document.querySelector('[data-tab="tracksTab"]') ||
-      document.getElementById("tracksTabBtn") ||
-      document.querySelectorAll(".top-nav button, .nav-tabs button, header button")[1];
-
-    if (topTab) {
-      const labelSpan = topTab.querySelector("span:not(.icon)") || topTab;
-      labelSpan.textContent = cfg.label;
-      topTab.setAttribute("data-current-mode", mode);
-    }
-
-    const pill = document.getElementById("playerCategoryPill");
-    if (pill) {
-      pill.textContent = cfg.label.toUpperCase() + " • All";
-    }
-  }
-
-  Object.entries(modeConfig).forEach(([mode, cfg]) => {
-    const btn = document.getElementById(cfg.btnId);
-    if (!btn) return;
-
-    btn.addEventListener("click", () => {
-      Object.values(modeConfig).forEach(item => {
-        document.getElementById(item.btnId)?.classList.remove("active");
-      });
-      btn.classList.add("active");
-
-      window.AD_STATE = window.AD_STATE || {};
-      window.AD_STATE.mode = mode;
-      window.isRadioMode = (mode === "radio");
-      updateTopLibraryTab(mode);
-      window.dispatchEvent(new CustomEvent("admusic:mode-change", { detail: { mode } }));
-    });
-  });
-
-  // Volume Slider Sync + Label Update
-  const volSlider = $("boostVolSlider");
-  const volLabel = $("boostVolLabel");
-  if (volSlider) {
-    const initialVol = window.AD_STATE?.volumePercent ?? volSlider.value ?? 100;
-    volSlider.value = initialVol;
-    if (volLabel) volLabel.textContent = initialVol + "%";
-
-    volSlider.addEventListener("input", (e) => {
-      const val = Number(e.target.value) || 0;
-      if (volLabel) volLabel.textContent = val + "%";
-      if (typeof window.syncVolume === "function") {
-        window.syncVolume(val);
-      } else {
-        const audio = getAudio();
-        if (audio) audio.volume = Math.min(1, val / 100);
-      }
-    });
-  }
-
-  // Mute Toggle
-  $("muteBtn")?.addEventListener("click", () => {
-    const audio = getAudio();
-    const nextMuted = !(window.AD_STATE ? window.AD_STATE.muted : (audio ? audio.muted : false));
-    if (audio) audio.muted = nextMuted;
-    if (window.radioAudio) window.radioAudio.muted = nextMuted;
-    if (window.AD_STATE) window.AD_STATE.muted = nextMuted;
-    $("muteBtn")?.classList.toggle("active", nextMuted);
-  });
-
-  // Repeat Logic
-  let repeatMode = window.AD_STATE ? (window.AD_STATE.repeatMode === "all" ? 1 : (window.AD_STATE.repeatMode === "one" ? 2 : 0)) : 0;
-  const repeatNames = ["OFF", "ALL", "ONE"];
-  $("repeatBtn")?.addEventListener("click", () => {
-    const audio = getAudio();
-    repeatMode = (repeatMode + 1) % 3;
-    const modeName = repeatNames[repeatMode];
-    if ($("repeatLabel")) $("repeatLabel").textContent = modeName;
-    $("repeatBtn")?.classList.toggle("active", repeatMode !== 0);
-    if (audio) audio.loop = (repeatMode === 2);
-    if (window.AD_STATE) window.AD_STATE.repeatMode = modeName.toLowerCase();
-    window.dispatchEvent(new CustomEvent("admusic:repeat", { detail: { mode: modeName } }));
-  });
-
-  // Like Toggle
-  $("likeBtn")?.addEventListener("click", () => {
-    const titleEl = $("playerTrackTitle");
-    const currentTrackName = titleEl ? titleEl.textContent : "Unknown Track";
-    let likes = JSON.parse(localStorage.getItem("ad_music_favs_v1") || "[]");
-    const index = likes.indexOf(currentTrackName);
-    if (index > -1) {
-      likes.splice(index, 1);
-    } else {
-      likes.push(currentTrackName);
-    }
-    localStorage.setItem("ad_music_favs_v1", JSON.stringify(likes));
-    $("likeBtn")?.classList.toggle("active", index === -1);
-  });
-})();
-</script>
+<!-- This is the container app.js uses to inject tracks -->
+<div id="libraryMount" class="library-content"></div>
