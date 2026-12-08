@@ -126,7 +126,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const newScript = document.createElement("script");
         Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
         newScript.textContent = oldScript.textContent;
-        document.body.appendChild(newScript);
+    console.log("Injecting script from partial:", tabName);
+document.body.appendChild(newScript);
         oldScript.remove();
       });
     } catch (err) {
