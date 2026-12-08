@@ -14,6 +14,7 @@
     {
       user: JSON.parse(localStorage.getItem("admusic_user") || "null"),
       deviceId: getDeviceId(),
+      mode: "music",
       tracks: [],
       currentTrack: null,
       isPlaying: false,
@@ -22,38 +23,78 @@
     },
     window.AD_STATE || {}
   );
-window.renderLibrary = function(mode) {
-  const container = document.getElementById("partialsMount");
-  if (!container) return;
-  
-  // मोड के हिसाब से अलग हेडिंग सेट करना
-  const modeTitles = {
-    music: "My Music Library",
-    radio: "Live Radio Stations",
-    podcast: "Podcast Episodes",
-    book: "Audiobooks Collection"
-  };
-  
-  const titleText = modeTitles[mode] || "Library";
-  container.innerHTML = `<h3>${titleText}</h3><p>Loading ${mode} content...</p>`;
-  
-  // यहाँ आप संबंधित लोडर या डेटा रेंडरिंग लॉजिक कॉल कर सकते हैं
-};
+
   const mainAudio = new Audio();
   mainAudio.preload = "metadata";
   mainAudio.crossOrigin = "anonymous";
   window.mainAudio = mainAudio;
 
+  let audioCtx = null;
+  let gainNode = null;
+  let sourceCreated = false;
+
+  function ensureGainChain() {
+    if (sourceCreated || !window.mainAudio) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    try {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      const src = audioCtx.createMediaElementSource(window.mainAudio);
+      gainNode = audioCtx.createGain();
+      gainNode.gain.value = 1;
+      src.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      sourceCreated = true;
+    } catch (e) {
+      // Fallback if CORS or context restricts MediaElementSource
+    }
+  }
+
   function syncVolume(percent) {
     const clamped = Math.max(0, Math.min(200, Number(percent) || 0));
     window.AD_STATE.volumePercent = clamped;
-    const norm = Math.min(1, clamped / 100);
     const muted = Boolean(window.AD_STATE.muted);
 
     mainAudio.muted = muted;
-    mainAudio.volume = norm;
+    mainAudio.volume = Math.min(1, clamped / 100);
+
+    if (clamped > 100) {
+      ensureGainChain();
+    }
+    if (gainNode) {
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      gainNode.gain.value = clamped > 100 ? clamped / 100 : 1;
+    }
   }
   window.syncVolume = syncVolume;
+
+  // Library ab #partialsMount ko nahi udayegi (alag container #libraryMount use karegi)
+  window.renderLibrary = function (mode) {
+    const activeMode = mode || window.AD_STATE.mode || "music";
+    window.AD_STATE.mode = activeMode;
+
+    const container =
+      document.getElementById("libraryMount") ||
+      document.getElementById("tracksMount") ||
+      document.getElementById("libraryContainer");
+    if (!container) return;
+
+    const modeTitles = {
+      music: "My Music Library",
+      radio: "Live Radio Stations",
+      podcast: "Podcast Episodes",
+      book: "Audiobooks Collection"
+    };
+
+    const titleText = modeTitles[activeMode] || "Library";
+    container.innerHTML = `<h3>${titleText}</h3><p>Loading ${activeMode} content...</p>`;
+  };
 
   async function handleAuth() {
     const emailEl = document.getElementById("authEmail");
@@ -100,60 +141,56 @@ window.renderLibrary = function(mode) {
       document.getElementById("authScreen")?.classList.remove("hidden");
     }
 
-    document.querySelectorAll(".top-nav .nav-tab").forEach(btn => {
-      btn.addEventListener("click", (e) => {
-        document.querySelectorAll(".top-nav .nav-tab").forEach(t => t.classList.remove("active"));
+    const mount = document.getElementById("partialsMount");
+    const tabs = document.querySelectorAll(".top-nav .nav-tab");
+
+    async function loadPartition(tabName) {
+      if (!mount || !tabName) return;
+      try {
+        const res = await fetch(`./partials/${tabName}.html`);
+        if (!res.ok) throw new Error("Failed to load");
+        const html = await res.text();
+        mount.innerHTML = html;
+
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, "text/html");
+        doc.querySelectorAll("script").forEach((oldScript) => {
+          if (!oldScript.src && !oldScript.textContent.trim()) return;
+          const newScript = document.createElement("script");
+          Array.from(oldScript.attributes).forEach((attr) =>
+            newScript.setAttribute(attr.name, attr.value)
+          );
+          newScript.textContent = oldScript.textContent;
+          document.body.appendChild(newScript);
+          oldScript.remove();
+        });
+      } catch (err) {
+        mount.innerHTML = `<p style="padding:20px; text-align:center;">Error loading module.</p>`;
+      }
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", (e) => {
+        tabs.forEach((t) => t.classList.remove("active"));
         e.currentTarget.classList.add("active");
+        const rawTab = e.currentTarget.getAttribute("data-tab") || "";
+        const targetTab = rawTab.replace(/Tab$/i, "").toLowerCase();
+        loadPartition(targetTab);
       });
     });
+
+    if (tabs.length > 0) {
+      const activeTab = document.querySelector(".top-nav .nav-tab.active") || tabs[0];
+      const rawTab = activeTab.getAttribute("data-tab") || "playerTab";
+      const initialModule = rawTab.replace(/Tab$/i, "").toLowerCase();
+      loadPartition(initialModule);
+    }
+  });
+
+  window.addEventListener("admusic:mode-change", (e) => {
+    const mode = e?.detail?.mode || window.AD_STATE?.mode || "music";
+    if (typeof window.renderLibrary === "function") {
+      window.renderLibrary(mode);
+    }
   });
 })();
-document.addEventListener("DOMContentLoaded", () => {
-  const mount = document.getElementById("partialsMount");
-  const tabs = document.querySelectorAll(".top-nav .nav-tab");
-
-  async function loadPartition(tabName) {
-    if (!mount) return;
-    try {
-      const res = await fetch(`./partials/${tabName}.html`);
-      if (!res.ok) throw new Error("Failed to load");
-      const html = await res.text();
-      mount.innerHTML = html;
-      
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(html, "text/html");
-      doc.querySelectorAll("script").forEach(oldScript => {
-        const newScript = document.createElement("script");
-        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
-        newScript.textContent = oldScript.textContent;
-    console.log("Injecting script from partial:", tabName);
-document.body.appendChild(newScript);
-        oldScript.remove();
-      });
-    } catch (err) {
-      mount.innerHTML = `<p style="padding:20px; text-align:center;">Error loading module.</p>`;
-    }
-  }
-
-  tabs.forEach(tab => {
-    tab.addEventListener("click", (e) => {
-      tabs.forEach(t => t.classList.remove("active"));
-      e.currentTarget.classList.add("active");
-      const targetTab = e.currentTarget.getAttribute("data-tab").replace("Tab", "").toLowerCase();
-      loadPartition(targetTab);
-    });
-  });
-
-  if (tabs.length > 0) {
-    const activeTab = document.querySelector(".top-nav .nav-tab.active") || tabs[0];
-    const initialModule = activeTab.getAttribute("data-tab").replace("Tab", "").toLowerCase();
-    loadPartition(initialModule);
-    if (window.renderLibrary) window.renderLibrary(window.AD_STATE?.mode || 'music');
-  }
-});
-window.addEventListener("admusic:mode-change", (e) => {
-  const mode = e?.detail?.mode || window.AD_STATE?.mode || "music";
-  if (typeof window.renderLibrary === "function") {
-    window.renderLibrary(mode);
-  }
-});
