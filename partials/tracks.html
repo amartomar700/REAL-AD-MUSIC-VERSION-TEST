@@ -1,28 +1,21 @@
-<section id="tracksTab" class="tab-view scrollable-view">
-  <!-- Search + List/Grid Toggle Row -->
-  <div class="search-wrap">
-    <input type="search" id="searchInput" placeholder="Search tracks, albums, artists..." />
-    <div class="view-mode-toggle" role="group" aria-label="List or Grid View">
-      <button type="button" id="viewListBtn" class="view-toggle-btn active" data-view="list" title="List View">☰</button>
-      <button type="button" id="viewGridBtn" class="view-toggle-btn" data-view="grid" title="Grid View">⊞</button>
+<div class="library-header">
+    <div class="library-top-bar">
+        <h2 id="libraryTitle">My Music Library</h2>
+        <div class="view-toggles">
+            <button id="viewListBtn" class="view-btn active" title="List View">☰</button>
+            <button id="viewGridBtn" class="view-btn" title="Grid View">⊞</button>
+        </div>
     </div>
-  </div>
+    
+    <input type="text" id="librarySearchInput" placeholder="Search tracks, albums, artists..." class="search-bar">
+    
+    <div class="filter-chips">
+        <button class="chip active" data-filter="all">All</button>
+        <button class="chip" data-filter="albums">Albums</button>
+        <button class="chip" data-filter="favorites">Favorites</button>
+        <button class="chip" data-filter="offline">Offline</button>
+    </div>
+</div>
 
-  <!-- Sub-tabs (Dynamically adapt for Music, Radio, Podcast, E-Books) -->
-  <div class="sub-tabs" id="libSubTabsRow">
-    <button type="button" class="sub-tab active" data-sub="all" id="subTabAll">All</button>
-    <button type="button" class="sub-tab" data-sub="albums" id="subTabAlbums">Albums</button>
-    <button type="button" class="sub-tab" data-sub="favorites" id="subTabFavs">Favorites</button>
-    <button type="button" class="sub-tab" data-sub="offline" id="subTabOffline">Offline</button>
-  </div>
-
-  <!-- Album Back Bar -->
-  <div id="albumBackBar" class="album-back-bar hidden">
-    <button type="button" id="backToAlbumsBtn" class="btn-chip">← Back</button>
-    <span id="activeAlbumTitle" class="album-heading">Album</span>
-    <button type="button" id="downloadOpenedAlbumBtn" class="btn-primary" style="margin-left:auto;padding:6px 12px;font-size:12px;">⬇ Download All</button>
-  </div>
-
-  <!-- Dynamic Items Container (Switches between list-view & grid-view) -->
-  <div id="tracksListContainer" class="list-container"></div>
-</section>
+<!-- This is the container app.js uses to inject tracks -->
+<div id="libraryMount" class="library-content"></div>
