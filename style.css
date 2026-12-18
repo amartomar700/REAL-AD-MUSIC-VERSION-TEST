@@ -154,3 +154,10 @@ html, body {
   pointer-events: none;
   z-index: 2000;
 }
+.autodj-dot-btn {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 36px;
+  height:—
+  
