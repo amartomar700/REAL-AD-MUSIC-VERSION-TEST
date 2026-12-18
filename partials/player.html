@@ -92,6 +92,9 @@
     if (window.AD_STATE) window.AD_STATE.repeatMode = modeName.toLowerCase();
     window.dispatchEvent(new CustomEvent("admusic:repeat", { detail: { mode: modeName } }));
   });
+<button type="button" class="autodj-dot-btn" id="autoDjToggleBtn" title="Toggle Auto-DJ Smart Queue">
+  <span></span>
+</button>
 
   // Like Toggle
   $("likeBtn")?.addEventListener("click", () => {
